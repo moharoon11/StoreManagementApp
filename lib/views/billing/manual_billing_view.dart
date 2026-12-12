@@ -253,8 +253,8 @@ class _ManualBillCompactHeader extends StatelessWidget {
           const SizedBox(width: 4),
           Expanded(flex: 2, child: Text('Qty', style: labelStyle)),
           const SizedBox(width: 4),
-          Expanded(flex: 3, child: Text('Total', style: labelStyle)),
-          const SizedBox(width: 20),
+          Expanded(flex: 4, child: Text('Total', style: labelStyle)),
+          const SizedBox(width: 28),
         ],
       ),
     );
@@ -360,7 +360,7 @@ class _ManualBillLine extends StatelessWidget {
           ),
           SizedBox(width: compact ? 4 : 12),
           Expanded(
-            flex: compact ? 3 : 3,
+            flex: compact ? 4 : 3,
             child: FittedBox(
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerRight,
@@ -369,23 +369,24 @@ class _ManualBillLine extends StatelessWidget {
                 textAlign: TextAlign.right,
                 style: Theme.of(context).textTheme.titleSmall?.copyWith(
                       color: scheme.secondary,
-                      fontSize: compact ? 11 : null,
+                      fontSize: compact ? 13 : null,
+                      fontWeight: FontWeight.w700,
                     ),
               ),
             ),
           ),
           SizedBox(
-            width: compact ? 20 : (canDelete ? 26 : 0),
+            width: compact ? 28 : (canDelete ? 26 : 0),
             child: canDelete
                 ? IconButton(
                     padding: EdgeInsets.zero,
                     constraints: BoxConstraints.tightFor(
-                      width: compact ? 20 : 26,
-                      height: compact ? 22 : 26,
+                      width: compact ? 28 : 26,
+                      height: compact ? 30 : 26,
                     ),
                     onPressed: onDelete,
                     icon: Icon(Icons.close_rounded,
-                        size: compact ? 15 : 17, color: scheme.error),
+                        size: compact ? 20 : 17, color: scheme.error),
                     tooltip: 'Remove item',
                   )
                 : null,
