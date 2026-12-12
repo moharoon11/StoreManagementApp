@@ -9,6 +9,7 @@ import 'package:printing/printing.dart';
 
 import 'api_service.dart';
 import 'storage_service.dart';
+import '../utils/date_time_format.dart';
 
 class InvoicePdfService {
   /// Gets invoice data as JSON and renders the PDF on the device. This keeps
@@ -39,7 +40,7 @@ class InvoicePdfService {
     final fonts = await PdfDocumentFonts.load();
     final document = pw.Document(theme: fonts.theme);
     final invoiceNumber = _text(invoice['invoiceNumber'], fallback: 'Invoice');
-    final date = _formatDate(invoice['invoiceDate'] ?? invoice['createdAt']);
+    final date = _formatDate(invoice['createdAt'] ?? invoice['invoiceDate']);
     final isManualInvoice =
         items.isNotEmpty && items.every((item) => item['productId'] == null);
 
@@ -278,9 +279,7 @@ class InvoicePdfService {
   }
 
   static String _formatDate(dynamic value) {
-    final date = DateTime.tryParse(_text(value));
-    if (date == null) return _text(value, fallback: '');
-    return '${date.day.toString().padLeft(2, '0')}-${date.month.toString().padLeft(2, '0')}-${date.year}';
+    return formatPhoneDateTime(value);
   }
 
   static Future<bool> save(Uint8List bytes, String filename) async {

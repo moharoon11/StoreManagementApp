@@ -10,6 +10,7 @@ import '../../services/platform_capabilities.dart';
 import '../../services/storage_service.dart';
 import '../../utils/quantity_utils.dart';
 import '../../utils/amount_range_input_formatter.dart';
+import '../../utils/date_time_format.dart';
 import '../../widgets/workspace_ui.dart';
 
 class InvoiceHistoryView extends StatefulWidget {
@@ -707,10 +708,8 @@ class _ReportSaleCard extends StatelessWidget {
         name.isEmpty || name == 'NO_NAME' ? 'Walk-in customer' : name;
     final total = (invoice['grandTotal'] as num?)?.toDouble() ?? 0;
     final due = (invoice['balanceDue'] as num?)?.toDouble() ?? 0;
-    final rawDate = (invoice['invoiceDate'] ?? invoice['createdAt'] ?? '')
-        .toString()
-        .replaceFirst('T', ' ');
-    final date = rawDate.length >= 10 ? rawDate.substring(0, 10) : rawDate;
+    final date =
+        formatPhoneDateTime(invoice['createdAt'] ?? invoice['invoiceDate']);
     final invoiceNumber =
         (invoice['invoiceNumber'] ?? 'Sale ${invoice['id'] ?? index + 1}')
             .toString();
@@ -978,10 +977,8 @@ class _InvoiceCard extends StatelessWidget {
     final totalAmount = (invoice['grandTotal'] as num?)?.toDouble() ?? 0.0;
     final balanceDue = (invoice['balanceDue'] as num?)?.toDouble() ?? 0.0;
     final compact = MediaQuery.sizeOf(context).width < 760;
-    final dateStr =
-        (invoice['invoiceDate'] ?? invoice['createdAt'] ?? '').toString();
     final dateFormatted =
-        dateStr.contains('T') ? dateStr.split('T').first : dateStr;
+        formatPhoneDateTime(invoice['createdAt'] ?? invoice['invoiceDate']);
 
     return Material(
       color: Colors.transparent,
@@ -1355,12 +1352,8 @@ class _SaleDetailModalState extends State<_SaleDetailModal> {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        (widget.invoice['invoiceDate'] ??
-                                widget.invoice['createdAt'] ??
-                                '')
-                            .toString()
-                            .split('T')
-                            .first,
+                        formatPhoneDateTime(widget.invoice['createdAt'] ??
+                            widget.invoice['invoiceDate']),
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
                               color: scheme.onSurface.withValues(alpha: .62),
                             ),

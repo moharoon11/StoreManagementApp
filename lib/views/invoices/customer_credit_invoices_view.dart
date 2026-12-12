@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../config/api_config.dart';
 import '../../services/api_service.dart';
+import '../../utils/date_time_format.dart';
 
 class CustomerCreditInvoicesView extends StatefulWidget {
   const CustomerCreditInvoicesView({super.key});
@@ -316,7 +317,7 @@ class _CreditCard extends StatelessWidget {
           title: Text('${invoice['customerName'] ?? ''}',
               maxLines: 1, overflow: TextOverflow.ellipsis),
           subtitle: Text(
-              '${invoice['customerMobileNumber'] ?? ''} • ${_formatDate(invoice['invoiceDate'])}',
+              '${invoice['customerMobileNumber'] ?? ''} • ${formatPhoneDateTime(invoice['createdAt'] ?? invoice['invoiceDate'])}',
               maxLines: 1,
               overflow: TextOverflow.ellipsis),
           trailing: ConstrainedBox(
@@ -421,7 +422,7 @@ class _EntryTile extends StatelessWidget {
                               style:
                                   const TextStyle(fontWeight: FontWeight.w600)),
                           Text(
-                              '${_formatDate(entry['transactionDate'])} • ₹${_money(entry['amount'])}${settled || !credit ? '' : ' • ₹${_money(_remaining(entry))} due'}',
+                              '${formatPhoneDateTime(entry['createdAt'] ?? entry['transactionDate'])} • ₹${_money(entry['amount'])}${settled || !credit ? '' : ' • ₹${_money(_remaining(entry))} due'}',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis)
                         ])),
@@ -473,7 +474,11 @@ class _EntryTile extends StatelessWidget {
               Text('Transaction details',
                   style: Theme.of(context).textTheme.titleLarge),
               const SizedBox(height: 16),
-              _detailRow('Date', _formatDate(entry['transactionDate'])),
+              _detailRow(
+                'Date',
+                formatPhoneDateTime(
+                    entry['createdAt'] ?? entry['transactionDate']),
+              ),
               _detailRow('Type', credit ? 'Credit' : 'Settlement'),
               _detailRow('Amount', '₹${_money(entry['amount'])}'),
               if (credit)
@@ -555,7 +560,7 @@ class _CreditFormState extends State<_CreditForm> {
                           ListTile(
                               contentPadding: EdgeInsets.zero,
                               title: const Text('Date'),
-                              subtitle: Text(_formatDate(_date)),
+                              subtitle: Text(_formatDateOnly(_date)),
                               trailing: const Icon(Icons.calendar_today),
                               onTap: () async {
                                 final picked = await showDatePicker(
@@ -769,10 +774,8 @@ String _money(dynamic value) => ((value as num?)?.toDouble() ??
         double.tryParse(value?.toString() ?? '') ??
         0)
     .toStringAsFixed(2);
-String _formatDate(dynamic value) {
-  final text = value?.toString() ?? '';
-  return text.length >= 10 ? text.substring(0, 10) : text;
-}
+String _formatDateOnly(DateTime value) =>
+    value.toIso8601String().split('T').first;
 
 String _initial(dynamic value) {
   final text = value?.toString().trim() ?? '';

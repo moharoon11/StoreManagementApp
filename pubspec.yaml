@@ -23,9 +23,8 @@ dependencies:
   printing: ^5.13.0
   path_provider: ^2.1.2
   fl_chart: ^0.68.0
-  # 3.0.2 adds the Android namespace required by AGP 8 while remaining
-  # compatible with this project's Dart and Android SDK versions.
-  flutter_file_dialog: 3.0.2
+  # 3.3.6 supports this Flutter version and current Android build requirements.
+  flutter_file_dialog: 3.3.6
   razorpay_flutter: ^1.4.7
 
 dev_dependencies:

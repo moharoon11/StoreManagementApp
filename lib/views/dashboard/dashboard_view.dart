@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../config/api_config.dart';
 import '../../providers/app_provider.dart';
 import '../../services/api_service.dart';
+import '../../utils/date_time_format.dart';
 import '../../widgets/workspace_ui.dart';
 import '../billing/manual_billing_view.dart';
 
@@ -963,9 +964,7 @@ class _InvoicePanel extends StatelessWidget {
                 for (final invoice in invoices.take(4)) ...[
                   _SimpleMetricRow(
                     title: (invoice['invoiceNumber'] ?? 'Invoice').toString(),
-                    subtitle: '${invoice['createdAt'] ?? ''}'
-                        .toString()
-                        .replaceFirst('T', ' '),
+                    subtitle: formatPhoneDateTime(invoice['createdAt']),
                     trailing: '₹${invoice['grandTotal']}',
                     trailingColor: Theme.of(context).colorScheme.primary,
                   ),

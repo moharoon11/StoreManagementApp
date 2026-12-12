@@ -8,6 +8,7 @@ import 'package:printing/printing.dart';
 
 import '../../config/api_config.dart';
 import '../../services/api_service.dart';
+import '../../utils/date_time_format.dart';
 import '../../services/invoice_pdf_service.dart';
 import '../../widgets/ui_breakpoints.dart';
 import '../../widgets/workspace_ui.dart';
@@ -117,7 +118,9 @@ class _PaymentTransactionsViewState extends State<PaymentTransactionsView> {
               : total;
           return _PaymentTransaction(
             id: 'invoice-${row['id'] ?? row['invoiceNumber']}',
-            date: _dateOf(row['invoiceDate'] ?? row['createdAt']),
+            // InvoiceDate is a date-only field and therefore parses as midnight.
+            // Use the persisted creation timestamp for the activity time display.
+            date: _dateOf(row['createdAt'] ?? row['invoiceDate']),
             title: received >= total && total > 0
                 ? 'Sale received'
                 : 'Sale payment pending',
@@ -166,7 +169,13 @@ class _PaymentTransactionsViewState extends State<PaymentTransactionsView> {
             row['transactionType']?.toString().toUpperCase() == 'CREDIT';
         final received = row['isReceived'] == true ||
             row['isReceived']?.toString() == 'true';
-        final date = _dateOf(row['transactionDate'] ?? invoice['invoiceDate']);
+        // TransactionDate is date-only; CreatedAt carries the actual event time.
+        final date = _dateOf(
+          row['createdAt'] ??
+              row['transactionDate'] ??
+              invoice['createdAt'] ??
+              invoice['invoiceDate'],
+        );
         transactions.add(_PaymentTransaction(
           id: 'credit-${invoice['id']}-${row['id'] ?? transactions.length}',
           date: date,
@@ -550,7 +559,7 @@ class _PaymentTile extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(color: scheme.onSurfaceVariant)),
                     const SizedBox(height: 4),
-                    Text(DateFormat('h:mm a').format(item.date),
+                    Text(formatPhoneDateTime(item.date),
                         style: Theme.of(context)
                             .textTheme
                             .labelSmall
@@ -649,7 +658,7 @@ class _PaymentDetailPage extends StatelessWidget {
           _DetailRow('Customer',
               item.customer.isEmpty ? 'Walk-in customer' : item.customer),
           _DetailRow('Reference', item.reference),
-          _DetailRow('Date', DateFormat('dd MMMM y, h:mm a').format(item.date)),
+          _DetailRow('Date', formatPhoneDateTime(item.date)),
           for (final detail in item.details.entries)
             _DetailRow(detail.key, detail.value),
           const SizedBox(height: 18),
@@ -691,7 +700,7 @@ class _PaymentPdf {
             item.customer.isEmpty ? 'Walk-in customer' : item.customer
           ],
           ['Status', item.status.label],
-          ['Date', DateFormat('dd MMM y, h:mm a').format(item.date)],
+          ['Date', formatPhoneDateTime(item.date)],
           ...item.details.entries.map((entry) => [entry.key, entry.value]),
           ['Amount', _pdfAmount(item.amount, item.direction)],
         ],
@@ -705,7 +714,7 @@ class _PaymentPdf {
         store: store,
         rows: items
             .map((item) => [
-                  DateFormat('dd MMM y').format(item.date),
+                  formatPhoneDateTime(item.date),
                   item.customer.isEmpty ? item.title : item.customer,
                   item.reference,
                   _pdfAmount(item.amount, item.direction),
