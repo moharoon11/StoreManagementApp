@@ -109,35 +109,45 @@ class _ManualBillingViewState extends State<ManualBillingView> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final compact = screenWidth < 600;
+    final horizontalPadding = screenWidth < 360 ? 16.0 : 20.0;
     return Scaffold(
       appBar: AppBar(centerTitle: true, title: const Text('Normal bill')),
       body: Column(
         children: [
-          const Padding(
-            padding: EdgeInsets.fromLTRB(20, 12, 20, 14),
-            child: Row(
-              children: [
-                SizedBox(width: 36, child: Text('#')),
-                SizedBox(width: 12),
-                Expanded(flex: 5, child: Text('Product name')),
-                SizedBox(width: 12),
-                Expanded(flex: 4, child: Text('Rate (₹)')),
-                SizedBox(width: 12),
-                Expanded(flex: 3, child: Text('Qty')),
-                SizedBox(width: 12),
-                Expanded(flex: 3, child: Text('Total')),
-              ],
+          if (compact) ...[
+            const _ManualBillCompactHeader(),
+            Divider(color: scheme.outlineVariant, height: 1),
+          ],
+          if (!compact) ...[
+            const Padding(
+              padding: EdgeInsets.fromLTRB(20, 12, 20, 14),
+              child: Row(
+                children: [
+                  SizedBox(width: 36, child: Text('#')),
+                  SizedBox(width: 12),
+                  Expanded(flex: 5, child: Text('Product name')),
+                  SizedBox(width: 12),
+                  Expanded(flex: 4, child: Text('Rate (₹)')),
+                  SizedBox(width: 12),
+                  Expanded(flex: 3, child: Text('Qty')),
+                  SizedBox(width: 12),
+                  Expanded(flex: 3, child: Text('Total')),
+                ],
+              ),
             ),
-          ),
-          Divider(color: scheme.outlineVariant, height: 1),
+            Divider(color: scheme.outlineVariant, height: 1),
+          ],
           Expanded(
             child: ListView(
-              padding: EdgeInsets.zero,
+              padding: const EdgeInsets.only(bottom: 8),
               children: [
                 for (var index = 0; index < _items.length; index++) ...[
                   _ManualBillLine(
                     index: index,
                     item: _items[index],
+                    compact: compact,
                     canDelete: _items.length > 1,
                     onChanged: () => setState(() {}),
                     onDelete: () => _removeItem(index),
@@ -150,7 +160,7 @@ class _ManualBillingViewState extends State<ManualBillingView> {
                   label: const Text('Add item'),
                   style: TextButton.styleFrom(
                     foregroundColor: scheme.secondary,
-                    padding: const EdgeInsets.symmetric(vertical: 18),
+                    padding: EdgeInsets.symmetric(vertical: compact ? 10 : 18),
                   ),
                 ),
               ],
@@ -161,7 +171,12 @@ class _ManualBillingViewState extends State<ManualBillingView> {
       bottomNavigationBar: SafeArea(
         top: false,
         child: Container(
-          padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
+          padding: EdgeInsets.fromLTRB(
+            horizontalPadding,
+            14,
+            horizontalPadding,
+            16,
+          ),
           decoration: BoxDecoration(
             color: scheme.surface,
             border: Border(top: BorderSide(color: scheme.outlineVariant)),
@@ -178,15 +193,29 @@ class _ManualBillingViewState extends State<ManualBillingView> {
                       style: Theme.of(context).textTheme.bodyMedium,
                     ),
                     const SizedBox(height: 2),
-                    Text(
-                      '₹${_grandTotal.toStringAsFixed(2)}',
-                      style: Theme.of(context).textTheme.headlineSmall,
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        '₹${_grandTotal.toStringAsFixed(2)}',
+                        maxLines: 1,
+                        style:
+                            Theme.of(context).textTheme.headlineSmall?.copyWith(
+                                  fontSize: screenWidth < 360 ? 20 : null,
+                                ),
+                      ),
                     ),
                   ],
                 ),
               ),
+              const SizedBox(width: 10),
               SizedBox(
-                width: 168,
+                width: screenWidth < 360
+                    ? 128
+                    : screenWidth < 600
+                        ? 148
+                        : 168,
+                height: 52,
                 child: FilledButton(
                   onPressed: _isOpeningCheckout ? null : _beginCheckout,
                   child: _isOpeningCheckout
@@ -206,10 +235,37 @@ class _ManualBillingViewState extends State<ManualBillingView> {
   }
 }
 
+class _ManualBillCompactHeader extends StatelessWidget {
+  const _ManualBillCompactHeader();
+
+  @override
+  Widget build(BuildContext context) {
+    final labelStyle = Theme.of(context).textTheme.labelSmall;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
+      child: Row(
+        children: [
+          SizedBox(width: 16, child: Text('#', style: labelStyle)),
+          const SizedBox(width: 4),
+          Expanded(flex: 3, child: Text('Name', style: labelStyle)),
+          const SizedBox(width: 4),
+          Expanded(flex: 3, child: Text('Rate (₹)', style: labelStyle)),
+          const SizedBox(width: 4),
+          Expanded(flex: 2, child: Text('Qty', style: labelStyle)),
+          const SizedBox(width: 4),
+          Expanded(flex: 3, child: Text('Total', style: labelStyle)),
+          const SizedBox(width: 20),
+        ],
+      ),
+    );
+  }
+}
+
 class _ManualBillLine extends StatelessWidget {
   const _ManualBillLine({
     required this.index,
     required this.item,
+    required this.compact,
     required this.canDelete,
     required this.onChanged,
     required this.onDelete,
@@ -217,6 +273,7 @@ class _ManualBillLine extends StatelessWidget {
 
   final int index;
   final ManualBillingItemModel item;
+  final bool compact;
   final bool canDelete;
   final VoidCallback onChanged;
   final VoidCallback onDelete;
@@ -225,30 +282,43 @@ class _ManualBillLine extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+      padding: EdgeInsets.symmetric(
+        horizontal: compact ? 8 : 20,
+        vertical: compact ? 6 : 16,
+      ),
       child: Row(
         children: [
           SizedBox(
-            width: 36,
+            width: compact ? 16 : 36,
             child: Text(
               '${index + 1}.',
-              style: Theme.of(context).textTheme.bodyLarge,
+              maxLines: 1,
+              style: compact
+                  ? Theme.of(context).textTheme.labelSmall
+                  : Theme.of(context).textTheme.bodyLarge,
             ),
           ),
-          const SizedBox(width: 12),
+          SizedBox(width: compact ? 4 : 12),
           Expanded(
-            flex: 5,
+            flex: compact ? 3 : 5,
             child: TextField(
               controller: item.nameController,
               focusNode: item.nameFocusNode,
               textInputAction: TextInputAction.next,
               onEditingComplete: () => item.rateFocusNode.requestFocus(),
-              decoration: const InputDecoration(hintText: 'Product name'),
+              style: TextStyle(fontSize: compact ? 12 : 16),
+              decoration: InputDecoration(
+                hintText: compact ? 'Name' : 'Product name',
+                isDense: compact,
+                contentPadding: compact
+                    ? const EdgeInsets.symmetric(horizontal: 3, vertical: 9)
+                    : null,
+              ),
             ),
           ),
-          const SizedBox(width: 12),
+          SizedBox(width: compact ? 4 : 12),
           Expanded(
-            flex: 4,
+            flex: compact ? 3 : 4,
             child: TextField(
               controller: item.rateController,
               focusNode: item.rateFocusNode,
@@ -258,12 +328,20 @@ class _ManualBillLine extends StatelessWidget {
               keyboardType: const TextInputType.numberWithOptions(
                 decimal: true,
               ),
-              decoration: const InputDecoration(hintText: '0.00'),
+              textAlign: compact ? TextAlign.center : TextAlign.start,
+              style: TextStyle(fontSize: compact ? 12 : 16),
+              decoration: InputDecoration(
+                hintText: '0.00',
+                isDense: compact,
+                contentPadding: compact
+                    ? const EdgeInsets.symmetric(horizontal: 2, vertical: 9)
+                    : null,
+              ),
             ),
           ),
-          const SizedBox(width: 12),
+          SizedBox(width: compact ? 4 : 12),
           Expanded(
-            flex: 3,
+            flex: compact ? 2 : 3,
             child: TextField(
               controller: item.qtyController,
               focusNode: item.qtyFocusNode,
@@ -271,35 +349,47 @@ class _ManualBillLine extends StatelessWidget {
               textInputAction: TextInputAction.done,
               keyboardType: TextInputType.number,
               textAlign: TextAlign.center,
-              decoration: const InputDecoration(),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            flex: 3,
-            child: Text(
-              '₹${item.total.toStringAsFixed(2)}',
-              textAlign: TextAlign.right,
-              style: Theme.of(context)
-                  .textTheme
-                  .titleSmall
-                  ?.copyWith(color: scheme.secondary),
-            ),
-          ),
-          if (canDelete)
-            SizedBox(
-              width: 26,
-              child: IconButton(
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints.tightFor(
-                  width: 26,
-                  height: 26,
-                ),
-                onPressed: onDelete,
-                icon: Icon(Icons.close_rounded, size: 17, color: scheme.error),
-                tooltip: 'Remove item',
+              style: TextStyle(fontSize: compact ? 12 : 16),
+              decoration: InputDecoration(
+                isDense: compact,
+                contentPadding: compact
+                    ? const EdgeInsets.symmetric(horizontal: 2, vertical: 9)
+                    : null,
               ),
             ),
+          ),
+          SizedBox(width: compact ? 4 : 12),
+          Expanded(
+            flex: compact ? 3 : 3,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerRight,
+              child: Text(
+                '₹${item.total.toStringAsFixed(2)}',
+                textAlign: TextAlign.right,
+                style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                      color: scheme.secondary,
+                      fontSize: compact ? 11 : null,
+                    ),
+              ),
+            ),
+          ),
+          SizedBox(
+            width: compact ? 20 : (canDelete ? 26 : 0),
+            child: canDelete
+                ? IconButton(
+                    padding: EdgeInsets.zero,
+                    constraints: BoxConstraints.tightFor(
+                      width: compact ? 20 : 26,
+                      height: compact ? 22 : 26,
+                    ),
+                    onPressed: onDelete,
+                    icon: Icon(Icons.close_rounded,
+                        size: compact ? 15 : 17, color: scheme.error),
+                    tooltip: 'Remove item',
+                  )
+                : null,
+          ),
         ],
       ),
     );
