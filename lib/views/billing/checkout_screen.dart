@@ -314,7 +314,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         final productName = (item['productName'] ?? '').toString().trim();
         return _PreviewLine(
           title: productName.isEmpty
-              ? 'Manual item ${entry.key + 1}'
+              ? 'Item ${entry.key + 1}'
               : productName,
           quantity: qty,
           unit: '',
