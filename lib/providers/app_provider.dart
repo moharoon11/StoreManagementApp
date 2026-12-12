@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 
 import '../services/api_service.dart';
 import '../services/favourite_service.dart';
@@ -8,7 +9,7 @@ import '../services/storage_service.dart';
 import '../config/api_config.dart';
 import '../utils/quantity_utils.dart';
 
-class AppProvider extends ChangeNotifier {
+class AppProvider extends ChangeNotifier with WidgetsBindingObserver {
   static final RegExp _validUsernamePattern = RegExp(r'^[A-Za-z0-9._]+$');
 
   bool _isBootstrapping = true;
@@ -40,6 +41,8 @@ class AppProvider extends ChangeNotifier {
 
   bool _isLoading = false;
   bool get isLoading => _isLoading;
+
+  bool _isAppInForeground = true;
 
   String? _errorMessage;
   String? get errorMessage => _errorMessage;
@@ -76,16 +79,18 @@ class AppProvider extends ChangeNotifier {
   }
 
   AppProvider() {
+    WidgetsBinding.instance.addObserver(this);
     checkAuth();
     ApiService.onUnauthorized = () {
       logout(revokeRemote: false);
     };
     ApiService.onSubscriptionRequired = () {
       _hasSubscriptionAccess = false;
+      unawaited(_persistStartupState());
       notifyListeners();
     };
     _subscriptionMonitor = Timer.periodic(const Duration(seconds: 30), (_) {
-      if (_isAuthenticated && _hasSubscriptionAccess) {
+      if (_isAppInForeground && _isAuthenticated && _hasSubscriptionAccess) {
         unawaited(refreshSubscriptionStatus());
       }
     });
@@ -93,98 +98,183 @@ class AppProvider extends ChangeNotifier {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _subscriptionMonitor?.cancel();
     super.dispose();
   }
 
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _isAppInForeground = state == AppLifecycleState.resumed;
+    if (state == AppLifecycleState.resumed &&
+        _isAuthenticated &&
+        !_isBootstrapping) {
+      unawaited(_refreshAccountStatus());
+      unawaited(_refreshFavouritesFromServer());
+    }
+  }
+
   Future<void> checkAuth() async {
-    final minimumSplash =
-        Future<void>.delayed(const Duration(milliseconds: 1300));
     try {
       _hasSeenWelcome = await StorageService.hasSeenWelcome();
-      var token = await StorageService.getToken();
-      if (token != null &&
-          token.isNotEmpty &&
-          await StorageService.isTokenExpired()) {
-        if (await ApiService.refreshAccessToken()) {
-          token = await StorageService.getToken();
-        }
-      }
-      final hasValidToken = token != null &&
-          token.isNotEmpty &&
-          !(await StorageService.isTokenExpired());
-      if (hasValidToken) {
-        await _refreshStoreSetupStatus();
-        await refreshSubscriptionStatus();
-        _isAuthenticated = true;
-        _username = (await StorageService.getUsername()) ?? '';
-        _favouriteProductIds
-          ..clear()
-          ..addAll(await StorageService.getFavouriteProductIds());
-        _pendingFavouriteOperations
-          ..clear()
-          ..addAll(await StorageService.getFavouriteSyncOperations());
-        unawaited(_refreshFavouritesFromServer());
-      } else {
-        if (token != null && token.isNotEmpty) {
+      final token = await StorageService.getToken();
+      if (token != null && token.isNotEmpty) {
+        final tokenExpired = await StorageService.isTokenExpired();
+        final refreshToken = await StorageService.getRefreshToken();
+        final canRestoreSession =
+            !tokenExpired || (refreshToken?.isNotEmpty ?? false);
+
+        if (canRestoreSession) {
+          _username = (await StorageService.getUsername()) ?? '';
+          _favouriteProductIds
+            ..clear()
+            ..addAll(await StorageService.getFavouriteProductIds());
+          _pendingFavouriteOperations
+            ..clear()
+            ..addAll(await StorageService.getFavouriteSyncOperations());
+
+          final userId = await StorageService.getUserId();
+          final cachedState = userId == null
+              ? null
+              : await StorageService.getStartupState(userId);
+
+          if (cachedState != null) {
+            _applyStartupState(cachedState);
+            _isAuthenticated = true;
+            unawaited(_refreshAfterWarmStart(
+              accessTokenExpired: tokenExpired,
+            ));
+            unawaited(_refreshFavouritesFromServer());
+            return;
+          }
+
+          if (tokenExpired && !await ApiService.refreshAccessToken()) {
+            await StorageService.clearAuthData();
+          } else {
+            _isAuthenticated = true;
+            await _refreshAccountStatus(notify: false);
+            unawaited(_refreshFavouritesFromServer());
+          }
+        } else {
           await StorageService.clearAuthData();
         }
-        _isAuthenticated = false;
       }
     } catch (_) {
       _isAuthenticated = false;
     } finally {
-      await minimumSplash;
       _isBootstrapping = false;
       notifyListeners();
     }
   }
 
-  Future<void> refreshSubscriptionStatus() async {
+  void _applyStartupState(Map<String, dynamic> state) {
+    _hasCompletedStoreSetup = state['hasCompletedStoreSetup'] == true;
+    _hasSubscriptionAccess = state['hasSubscriptionAccess'] == true;
+    _storeName = state['storeName']?.toString() ?? '';
+    _storeLogoUrl = state['storeLogoUrl']?.toString() ?? '';
+    final savedNavIndex = state['selectedNavIndex'];
+    if (savedNavIndex is num) {
+      _selectedNavIndex = savedNavIndex.toInt().clamp(0, 9).toInt();
+    }
+  }
+
+  Future<void> _refreshAfterWarmStart({
+    required bool accessTokenExpired,
+  }) async {
+    if (accessTokenExpired) {
+      try {
+        if (!await ApiService.refreshAccessToken()) {
+          // Let authenticated API requests confirm whether the refresh token
+          // is actually invalid; a temporary server error shouldn't hide cache.
+          await _refreshAccountStatus();
+          return;
+        }
+      } catch (_) {
+        // Keep the cached workspace visible if the device is temporarily offline.
+        return;
+      }
+    }
+
+    await _refreshAccountStatus();
+  }
+
+  Future<void> _persistStartupState() async {
+    final userId = await StorageService.getUserId();
+    if (userId == null) return;
+    await StorageService.saveStartupState(
+      userId: userId,
+      hasCompletedStoreSetup: _hasCompletedStoreSetup,
+      hasSubscriptionAccess: _hasSubscriptionAccess,
+      storeName: _storeName,
+      storeLogoUrl: _storeLogoUrl,
+      selectedNavIndex: _selectedNavIndex,
+    );
+  }
+
+  Future<void> _refreshAccountStatus({bool notify = true}) async {
+    await Future.wait([
+      _refreshStoreSetupStatus(persist: false),
+      _updateSubscriptionStatus(persist: false, notify: false),
+    ]);
+    await _persistStartupState();
+    if (notify) notifyListeners();
+  }
+
+  Future<void> refreshSubscriptionStatus() => _updateSubscriptionStatus();
+
+  Future<void> _updateSubscriptionStatus({
+    bool persist = true,
+    bool notify = true,
+  }) async {
     try {
       final response = await ApiService.get(ApiConfig.subscriptionStatus);
       final data = response is Map ? response['data'] : null;
       final access = data is Map ? data['has_access'] : null;
-      _hasSubscriptionAccess = access == true || access == 1;
+      if (access == true || access == 1) {
+        _hasSubscriptionAccess = true;
+      } else if (access == false || access == 0) {
+        _hasSubscriptionAccess = false;
+      }
+      if (persist) await _persistStartupState();
     } catch (_) {
-      _hasSubscriptionAccess = false;
+      // Keep the last known access state when the network is unavailable.
     }
-    notifyListeners();
+    if (notify) notifyListeners();
   }
 
   void setNavIndex(int index) {
     _selectedNavIndex = index;
+    unawaited(_persistStartupState());
     notifyListeners();
   }
 
-  Future<void> _refreshStoreSetupStatus() async {
-    _hasCompletedStoreSetup = false;
-    _storeName = '';
-    _storeLogoUrl = '';
+  Future<void> _refreshStoreSetupStatus({bool persist = true}) async {
     try {
       final response = await ApiService.get(ApiConfig.storeProfile);
       final data = response is Map ? response['data'] : null;
-      if (response is Map && response['success'] == true && data is Map) {
-        final storeName = data['storeName']?.toString().trim() ?? '';
+      if (response is Map && response['success'] == true) {
+        final profile = data is Map ? data : const <String, dynamic>{};
+        final storeName = profile['storeName']?.toString().trim() ?? '';
         _storeName = storeName;
-        _storeLogoUrl = data['logoUrl']?.toString().trim() ?? '';
-        final ownerName = data['ownerName']?.toString().trim() ?? '';
-        final email = data['email']?.toString().trim() ?? '';
-        final phone = data['phone']?.toString().trim() ?? '';
+        _storeLogoUrl = profile['logoUrl']?.toString().trim() ?? '';
+        final ownerName = profile['ownerName']?.toString().trim() ?? '';
+        final email = profile['email']?.toString().trim() ?? '';
+        final phone = profile['phone']?.toString().trim() ?? '';
         _hasCompletedStoreSetup = storeName.isNotEmpty &&
             ownerName.isNotEmpty &&
             email.isNotEmpty &&
             phone.isNotEmpty;
+        if (persist) await _persistStartupState();
       }
     } catch (_) {
-      // A missing profile and an unavailable lookup both keep the account in
-      // the setup flow, where saving the required business details can retry.
+      // Keep the last known profile if the device is temporarily offline.
     }
   }
 
   void completeStoreSetup() {
     if (_hasCompletedStoreSetup) return;
     _hasCompletedStoreSetup = true;
+    unawaited(_persistStartupState());
     notifyListeners();
   }
 
@@ -192,6 +282,7 @@ class AppProvider extends ChangeNotifier {
       {required String storeName, required String logoUrl}) {
     _storeName = storeName.trim();
     _storeLogoUrl = logoUrl.trim();
+    unawaited(_persistStartupState());
     notifyListeners();
   }
 
@@ -227,8 +318,7 @@ class AppProvider extends ChangeNotifier {
           username: data['username'],
           userId: data['userId'],
         );
-        await _refreshStoreSetupStatus();
-        await refreshSubscriptionStatus();
+        await _refreshAccountStatus(notify: false);
         _isAuthenticated = true;
         _username = data['username'];
         _favouriteProductIds
@@ -285,8 +375,7 @@ class AppProvider extends ChangeNotifier {
           username: data['username'],
           userId: data['userId'],
         );
-        await _refreshStoreSetupStatus();
-        await refreshSubscriptionStatus();
+        await _refreshAccountStatus(notify: false);
         _isAuthenticated = true;
         _username = data['username'];
         _favouriteProductIds

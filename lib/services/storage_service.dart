@@ -13,6 +13,7 @@ class StorageService {
   static const String _keyUsername = 'username';
   static const String _keyUserId = 'user_id';
   static const String _keyHasSeenWelcome = 'has_seen_welcome';
+  static const String _keyStartupState = 'startup_state';
   static const String _keyFavouriteProductIds = 'favourite_product_ids';
   static const String _keyFavouriteSyncOperations = 'favourite_sync_operations';
   static const String _keyCategoryLayout = 'category_layout';
@@ -87,6 +88,43 @@ class StorageService {
   static Future<int?> getUserId() async {
     final prefs = await SharedPreferences.getInstance();
     return prefs.getInt(_keyUserId);
+  }
+
+  static String _startupStateKey(int userId) =>
+      '${_keyStartupState}_$userId';
+
+  static Future<Map<String, dynamic>?> getStartupState(int userId) async {
+    final prefs = await SharedPreferences.getInstance();
+    final savedState = prefs.getString(_startupStateKey(userId));
+    if (savedState == null || savedState.isEmpty) return null;
+
+    try {
+      final decoded = jsonDecode(savedState);
+      return decoded is Map ? Map<String, dynamic>.from(decoded) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<void> saveStartupState({
+    required int userId,
+    required bool hasCompletedStoreSetup,
+    required bool hasSubscriptionAccess,
+    required String storeName,
+    required String storeLogoUrl,
+    required int selectedNavIndex,
+  }) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+      _startupStateKey(userId),
+      jsonEncode({
+        'hasCompletedStoreSetup': hasCompletedStoreSetup,
+        'hasSubscriptionAccess': hasSubscriptionAccess,
+        'storeName': storeName,
+        'storeLogoUrl': storeLogoUrl,
+        'selectedNavIndex': selectedNavIndex,
+      }),
+    );
   }
 
   /// A stable, random installation identifier. It is intentionally not a
@@ -233,10 +271,14 @@ class StorageService {
 
   static Future<void> clearAuthData() async {
     final prefs = await SharedPreferences.getInstance();
+    final userId = prefs.getInt(_keyUserId);
     await _secureStorage.delete(key: _keyToken);
     await _secureStorage.delete(key: _keyRefreshToken);
     await prefs.remove(_keyHasSecureAuth);
     await prefs.remove(_keyUsername);
     await prefs.remove(_keyUserId);
+    if (userId != null) {
+      await prefs.remove(_startupStateKey(userId));
+    }
   }
 }
