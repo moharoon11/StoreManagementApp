@@ -13,6 +13,7 @@ import '../../utils/quantity_utils.dart';
 import '../../utils/amount_range_input_formatter.dart';
 import '../../widgets/ui_breakpoints.dart';
 import '../../widgets/workspace_ui.dart';
+import '../../widgets/cart_checkout.dart' show editCartQuantity;
 
 class CheckoutScreen extends StatefulWidget {
   const CheckoutScreen({
@@ -313,9 +314,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             0.0;
         final productName = (item['productName'] ?? '').toString().trim();
         return _PreviewLine(
-          title: productName.isEmpty
-              ? 'Item ${entry.key + 1}'
-              : productName,
+          title: productName.isEmpty ? 'Item ${entry.key + 1}' : productName,
           quantity: qty,
           unit: '',
           price: price,
@@ -330,8 +329,19 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         quantity: quantityValue(item['quantity']),
         unit: productUnit(product),
         price: (product['sellingPrice'] as num?)?.toDouble() ?? 0.0,
+        productId: product['id'] as int?,
       );
     }).toList();
+  }
+
+  Future<void> _editPreviewLineQuantity(_PreviewLine line) async {
+    final productId = line.productId;
+    if (productId == null) return;
+    final provider = context.read<AppProvider>();
+    final cartItem = provider.cartItems[productId];
+    if (cartItem == null) return;
+    final product = Map<String, dynamic>.from(cartItem['product'] as Map);
+    await editCartQuantity(context, provider, product, line.quantity);
   }
 
   Future<void> _showInvoiceSuccessDialog(
@@ -588,6 +598,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                       final review = _CheckoutReviewPanel(
                         lines: lines,
                         grandTotal: grandTotal,
+                        onEditQuantity:
+                            widget.isManual ? null : _editPreviewLineQuantity,
                       );
 
                       final summary = compact
@@ -775,12 +787,14 @@ class _PreviewLine {
     required this.quantity,
     required this.unit,
     required this.price,
+    this.productId,
   });
 
   final String title;
   final double quantity;
   final String unit;
   final double price;
+  final int? productId;
 
   double get total => quantity * price;
 }
@@ -1003,10 +1017,15 @@ class _CheckoutDetailsPanel extends StatelessWidget {
 }
 
 class _CheckoutReviewPanel extends StatelessWidget {
-  const _CheckoutReviewPanel({required this.lines, required this.grandTotal});
+  const _CheckoutReviewPanel({
+    required this.lines,
+    required this.grandTotal,
+    this.onEditQuantity,
+  });
 
   final List<_PreviewLine> lines;
   final double grandTotal;
+  final ValueChanged<_PreviewLine>? onEditQuantity;
 
   @override
   Widget build(BuildContext context) {
@@ -1017,7 +1036,13 @@ class _CheckoutReviewPanel extends StatelessWidget {
       child: Column(
         children: [
           for (var i = 0; i < lines.length; i++) ...[
-            _CheckoutItemTile(index: i + 1, line: lines[i]),
+            _CheckoutItemTile(
+              index: i + 1,
+              line: lines[i],
+              onEditQuantity: onEditQuantity == null
+                  ? null
+                  : () => onEditQuantity!(lines[i]),
+            ),
             if (i != lines.length - 1) const SizedBox(height: 10),
           ],
           const SizedBox(height: 14),
@@ -1046,10 +1071,15 @@ class _CheckoutReviewPanel extends StatelessWidget {
 }
 
 class _CheckoutItemTile extends StatelessWidget {
-  const _CheckoutItemTile({required this.index, required this.line});
+  const _CheckoutItemTile({
+    required this.index,
+    required this.line,
+    this.onEditQuantity,
+  });
 
   final int index;
   final _PreviewLine line;
+  final VoidCallback? onEditQuantity;
 
   @override
   Widget build(BuildContext context) {
@@ -1057,51 +1087,80 @@ class _CheckoutItemTile extends StatelessWidget {
     final unit = line.unit.isEmpty ? '' : ' ${line.unit}';
 
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: scheme.surfaceContainerHighest.withValues(alpha: .18),
         borderRadius: BorderRadius.circular(18),
       ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Container(
-            width: 34,
-            height: 34,
-            decoration: BoxDecoration(
-              color: scheme.primary.withValues(alpha: .12),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            alignment: Alignment.center,
-            child: Text(
-              '$index',
-              style: Theme.of(context)
-                  .textTheme
-                  .labelLarge
-                  ?.copyWith(color: scheme.primary),
-            ),
+          Row(
+            children: [
+              Container(
+                width: 32,
+                height: 32,
+                decoration: BoxDecoration(
+                  color: scheme.primary.withValues(alpha: .12),
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                alignment: Alignment.center,
+                child: Text(
+                  '$index',
+                  style: Theme.of(context)
+                      .textTheme
+                      .labelLarge
+                      ?.copyWith(color: scheme.primary),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  line.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+              ),
+              Text(
+                '₹${line.total.toStringAsFixed(2)}',
+                style: Theme.of(context)
+                    .textTheme
+                    .titleSmall
+                    ?.copyWith(color: scheme.secondary),
+              ),
+            ],
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(line.title, style: Theme.of(context).textTheme.titleSmall),
-                const SizedBox(height: 4),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              if (onEditQuantity != null)
+                OutlinedButton.icon(
+                  onPressed: onEditQuantity,
+                  icon: const Icon(Icons.edit_outlined, size: 15),
+                  label: Text('${formatQuantity(line.quantity)}$unit'),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, 34),
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    visualDensity: VisualDensity.compact,
+                  ),
+                )
+              else
                 Text(
-                  '${formatQuantity(line.quantity)}$unit x ₹${line.price.toStringAsFixed(2)}',
+                  'Quantity: ${formatQuantity(line.quantity)}$unit',
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 12),
-          Text(
-            '₹${line.total.toStringAsFixed(2)}',
-            style: Theme.of(context)
-                .textTheme
-                .titleMedium
-                ?.copyWith(color: scheme.secondary),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  '₹${line.price.toStringAsFixed(2)} per unit',
+                  textAlign: TextAlign.right,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurface.withValues(alpha: .62),
+                      ),
+                ),
+              ),
+            ],
           ),
         ],
       ),

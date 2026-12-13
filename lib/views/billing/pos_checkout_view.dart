@@ -427,6 +427,27 @@ class _SellProductCard extends StatelessWidget {
         if (removeAction != null) ...[
           removeAction,
           const SizedBox(width: 6),
+          TextButton(
+            onPressed: () => editCartQuantity(
+              context,
+              provider,
+              product,
+              selectedQuantity,
+            ),
+            style: TextButton.styleFrom(
+              minimumSize: const Size(0, 30),
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            child: Text(
+              formatQuantity(selectedQuantity),
+              style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: scheme.onSurface,
+                  ),
+            ),
+          ),
+          const SizedBox(width: 6),
         ],
         addAction,
       ],
@@ -448,7 +469,6 @@ class _SellProductCard extends StatelessWidget {
               compact: true,
               stock: stock,
               showStockBadge: false,
-              selectedQuantity: selectedQuantity,
             ),
             const SizedBox(width: 10),
             Expanded(
@@ -511,7 +531,6 @@ class _SellProductCard extends StatelessWidget {
             imageUrl: imageUrl,
             dense: dense,
             stock: stock,
-            selectedQuantity: selectedQuantity,
           ),
           SizedBox(height: dense ? 6 : 8),
           Text(
@@ -578,7 +597,6 @@ class _SellProductImage extends StatelessWidget {
     this.compact = false,
     this.dense = false,
     this.showStockBadge = true,
-    this.selectedQuantity = 0,
   });
 
   final String imageUrl;
@@ -586,7 +604,6 @@ class _SellProductImage extends StatelessWidget {
   final bool compact;
   final bool dense;
   final bool showStockBadge;
-  final double selectedQuantity;
 
   @override
   Widget build(BuildContext context) {
@@ -621,7 +638,7 @@ class _SellProductImage extends StatelessWidget {
             ),
     );
 
-    if (selectedQuantity <= 0 && !showStockBadge) return image;
+    if (!showStockBadge) return image;
 
     return Stack(
       children: [
@@ -631,36 +648,6 @@ class _SellProductImage extends StatelessWidget {
             top: 5,
             right: 5,
             child: _StockBadge(stock: stock),
-          ),
-        if (selectedQuantity > 0)
-          Positioned(
-            top: 5,
-            left: 5,
-            child: Container(
-              padding: EdgeInsets.symmetric(
-                horizontal: compact ? 5 : 6,
-                vertical: compact ? 2 : 2.5,
-              ),
-              decoration: BoxDecoration(
-                color: scheme.primary,
-                borderRadius: BorderRadius.circular(999),
-                boxShadow: [
-                  BoxShadow(
-                    color: scheme.shadow.withValues(alpha: .14),
-                    blurRadius: 6,
-                    offset: const Offset(0, 2),
-                  ),
-                ],
-              ),
-              child: Text(
-                formatQuantity(selectedQuantity),
-                style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      color: scheme.onPrimary,
-                      fontWeight: FontWeight.w700,
-                      fontSize: compact ? 10 : 10.5,
-                    ),
-              ),
-            ),
           ),
       ],
     );

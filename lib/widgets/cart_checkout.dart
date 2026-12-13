@@ -179,7 +179,7 @@ class _CartScreenState extends State<_CartScreen> {
   }
 }
 
-Future<void> _editCartQuantity(BuildContext context, AppProvider provider,
+Future<void> editCartQuantity(BuildContext context, AppProvider provider,
     Map<String, dynamic> product, double currentQuantity) async {
   final unit = productUnit(product);
   final stock = quantityValue(product['stockQuantity']);
@@ -369,8 +369,8 @@ class CartPanel extends StatelessWidget {
                           onDecrease: () =>
                               provider.removeFromCart(product['id'] as int),
                           onIncrease: () => provider.addToCart(product),
-                          onEdit: () => _editCartQuantity(
-                              context, provider, product, qty),
+                          onEdit: () =>
+                              editCartQuantity(context, provider, product, qty),
                         );
                       },
                     ),
