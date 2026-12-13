@@ -359,19 +359,26 @@ class CartPanel extends StatelessWidget {
     final provider = context.watch<AppProvider>();
     final scheme = Theme.of(context).colorScheme;
     return SurfacePanel(
+      padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
       child: LayoutBuilder(
         builder: (context, constraints) {
           final compact = constraints.maxWidth < 390;
           final tightHeight = constraints.maxHeight < 560;
           final sectionGap = tightHeight ? 6.0 : 10.0;
           return Column(children: [
-            SizedBox(height: tightHeight ? 0 : 2),
             Expanded(
               child: provider.cartItems.isEmpty
                   ? _CartEmptyState(compact: tightHeight)
                   : ListView.separated(
+                      padding: EdgeInsets.zero,
                       itemCount: provider.cartItems.length,
-                      separatorBuilder: (_, __) => const SizedBox(height: 6),
+                      separatorBuilder: (_, __) => Padding(
+                        padding: const EdgeInsets.only(top: 4, bottom: 1),
+                        child: Divider(
+                          height: 1,
+                          color: scheme.outlineVariant,
+                        ),
+                      ),
                       itemBuilder: (_, index) {
                         final item = provider.cartItems.values.elementAt(index);
                         final product =
@@ -609,7 +616,7 @@ class _CartLine extends StatelessWidget {
     );
 
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
+      padding: EdgeInsets.zero,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -660,7 +667,6 @@ class _CartLine extends StatelessWidget {
           ),
           const SizedBox(height: 5),
           controls,
-          Divider(height: 18, color: scheme.outlineVariant),
         ],
       ),
     );

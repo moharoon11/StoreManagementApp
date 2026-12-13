@@ -9,6 +9,7 @@ import '../../providers/app_provider.dart';
 import '../../services/api_service.dart';
 import '../../services/catalogue_service.dart';
 import '../../utils/quantity_utils.dart';
+import '../../utils/money_format.dart';
 import '../../widgets/cart_checkout.dart';
 import '../../widgets/workspace_ui.dart';
 
@@ -490,19 +491,12 @@ class _SellProductCard extends StatelessWidget {
                       _StockBadge(stock: stock),
                     ],
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    (product['categoryName'] ?? 'Product').toString(),
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: scheme.primary,
-                        ),
-                  ),
                   const SizedBox(height: 8),
                   Row(
                     children: [
                       Expanded(
                         child: Text(
-                          '₹${product['sellingPrice']}',
+                          '₹${formatMoney(product['sellingPrice'])}',
                           style: Theme.of(context)
                               .textTheme
                               .titleMedium
@@ -532,16 +526,6 @@ class _SellProductCard extends StatelessWidget {
           ),
           SizedBox(height: dense ? 6 : 8),
           Text(
-            (product['categoryName'] ?? 'Product').toString(),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: scheme.primary,
-                  letterSpacing: dense ? .7 : 1.2,
-                ),
-          ),
-          const SizedBox(height: 4),
-          Text(
             (product['name'] ?? '').toString(),
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
@@ -564,8 +548,8 @@ class _SellProductCard extends StatelessWidget {
                   children: [
                     Text(
                       dense
-                          ? '₹${product['sellingPrice']}'
-                          : '₹${product['sellingPrice']} / ${productUnit(product)}',
+                          ? '₹${formatMoney(product['sellingPrice'])}'
+                          : '₹${formatMoney(product['sellingPrice'])} / ${productUnit(product)}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: (dense
