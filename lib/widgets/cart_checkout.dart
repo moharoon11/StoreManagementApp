@@ -575,21 +575,21 @@ class _CartLine extends StatelessWidget {
             message: 'Tap to edit quantity',
             child: InkWell(
               onTap: onEdit,
-              borderRadius: BorderRadius.circular(7),
+              borderRadius: BorderRadius.circular(6),
               child: Container(
-                width: 36,
-                height: 30,
+                width: 18,
+                height: 14,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: scheme.surface,
-                  borderRadius: BorderRadius.circular(7),
+                  borderRadius: BorderRadius.circular(6),
                 ),
                 child: Text(
                   formatQuantity(quantity),
                   style: Theme.of(context).textTheme.titleSmall?.copyWith(
                         fontWeight: FontWeight.w700,
                       ),
-              ),
+                ),
               ),
             ),
           ),
