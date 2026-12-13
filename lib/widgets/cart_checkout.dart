@@ -9,6 +9,7 @@ import '../services/invoice_pdf_service.dart';
 import '../services/platform_capabilities.dart';
 import '../views/billing/checkout_screen.dart';
 import '../utils/quantity_utils.dart';
+import '../utils/money_format.dart';
 import '../utils/amount_range_input_formatter.dart';
 import 'workspace_ui.dart';
 
@@ -173,6 +174,15 @@ class _CartScreenState extends State<_CartScreen> {
       appBar: AppBar(
         toolbarHeight: 56,
         title: const Text('Current sale'),
+        actions: [
+          if (provider.cartItems.isNotEmpty)
+            IconButton(
+              tooltip: 'Delete this sale',
+              onPressed: () => confirmClearSale(context, provider),
+              icon: const Icon(Icons.delete_sweep_outlined),
+            ),
+          const SizedBox(width: 8),
+        ],
       ),
       body: WorkspaceBackdrop(
         child: WorkspacePage(
@@ -355,50 +365,7 @@ class CartPanel extends StatelessWidget {
           final tightHeight = constraints.maxHeight < 560;
           final sectionGap = tightHeight ? 6.0 : 10.0;
           return Column(children: [
-            Container(
-              padding: EdgeInsets.all(tightHeight ? 10 : 14),
-              decoration: BoxDecoration(
-                color: scheme.primaryContainer.withValues(alpha: .48),
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: scheme.primary,
-                      borderRadius: BorderRadius.circular(15),
-                    ),
-                    child: Icon(Icons.shopping_bag_outlined,
-                        color: scheme.onPrimary, size: 23),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Your sale',
-                          style: Theme.of(context).textTheme.titleMedium,
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          '${provider.cartItems.length} products · ${formatQuantity(provider.cartCount)} items',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style:
-                              Theme.of(context).textTheme.bodySmall?.copyWith(
-                                    color: scheme.onSurfaceVariant,
-                                  ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            SizedBox(height: sectionGap),
+            SizedBox(height: tightHeight ? 0 : 2),
             Expanded(
               child: provider.cartItems.isEmpty
                   ? _CartEmptyState(compact: tightHeight)
@@ -441,7 +408,7 @@ class CartPanel extends StatelessWidget {
                         Text('Amount due',
                             style: Theme.of(context).textTheme.bodySmall),
                         Text(
-                          '₹${provider.cartTotal.toStringAsFixed(2)}',
+                      '₹${formatMoney(provider.cartTotal)}',
                           style: Theme.of(context)
                               .textTheme
                               .titleLarge
@@ -586,7 +553,7 @@ class _CartLine extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final imageUrl = (product['imageUrl'] ?? '').toString();
-    final imageSize = compact ? 48.0 : 54.0;
+    final imageSize = compact ? 42.0 : 54.0;
     final productImage = ClipRRect(
       borderRadius: BorderRadius.circular(13),
       child: SizedBox(
@@ -610,36 +577,35 @@ class _CartLine extends StatelessWidget {
       ),
     );
     final lineTotal =
-        '₹${((product['sellingPrice'] as num).toDouble() * quantity).toStringAsFixed(2)}';
+        '₹${formatMoney((product['sellingPrice'] as num).toDouble() * quantity)}';
     final controls = Container(
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
       decoration: BoxDecoration(
         color: scheme.surface,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: scheme.outlineVariant.withValues(alpha: .7)),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: scheme.outlineVariant.withValues(alpha: .8)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           IconButton(
             onPressed: onDecrease,
-            constraints: const BoxConstraints.tightFor(width: 30, height: 30),
+            constraints: const BoxConstraints.tightFor(width: 40, height: 40),
             padding: EdgeInsets.zero,
-            icon: const Icon(Icons.remove_rounded, size: 16),
+            icon: const Icon(Icons.remove_rounded, size: 20),
           ),
           Tooltip(
             message: 'Tap to edit quantity',
             child: TextButton.icon(
               onPressed: onEdit,
               style: TextButton.styleFrom(
-              minimumSize: const Size(0, 42),
-              padding: const EdgeInsets.symmetric(horizontal: 12),
+                minimumSize: const Size(76, 34),
+                padding: const EdgeInsets.symmetric(horizontal: 4),
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
-              icon: const Icon(Icons.edit_outlined, size: 17),
               label: Text(
-                formatProductQuantity(quantity, product),
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                formatQuantity(quantity),
+                style: Theme.of(context).textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
               ),
@@ -647,27 +613,20 @@ class _CartLine extends StatelessWidget {
           ),
           IconButton(
             onPressed: onIncrease,
-            constraints: const BoxConstraints.tightFor(width: 30, height: 30),
+            constraints: const BoxConstraints.tightFor(width: 40, height: 40),
             padding: EdgeInsets.zero,
             icon: Icon(
               Icons.add_rounded,
-              size: 16,
+              size: 20,
               color: scheme.primary,
             ),
-          ),
-          IconButton(
-            tooltip: 'Remove item',
-            onPressed: onRemove,
-            constraints: const BoxConstraints.tightFor(width: 42, height: 42),
-            icon: Icon(Icons.delete_outline_rounded,
-                size: 20, color: scheme.error),
           ),
         ],
       ),
     );
 
     return Container(
-      padding: EdgeInsets.all(compact ? 10 : 12),
+      padding: EdgeInsets.all(compact ? 7 : 12),
       decoration: BoxDecoration(
         color: scheme.primary.withValues(alpha: .045),
         borderRadius: BorderRadius.circular(compact ? 14 : 16),
@@ -689,6 +648,18 @@ class _CartLine extends StatelessWidget {
                         style: Theme.of(context).textTheme.titleSmall,
                       ),
                     ),
+                    IconButton(
+                      tooltip: 'Remove item',
+                      onPressed: onRemove,
+                      constraints: const BoxConstraints.tightFor(
+                        width: 36,
+                        height: 36,
+                      ),
+                      padding: EdgeInsets.zero,
+                      visualDensity: VisualDensity.compact,
+                      icon: Icon(Icons.delete_outline_rounded,
+                          size: 18, color: scheme.error),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 4),
@@ -703,25 +674,25 @@ class _CartLine extends StatelessWidget {
                 const SizedBox(height: 6),
                 Row(
                   children: [
-                    Flexible(
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerLeft,
-                        child: controls,
-                      ),
-                    ),
+                    Text('Item total',
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            )),
                     const Spacer(),
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerRight,
-                      child: Text(
-                        lineTotal,
-                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                              color: scheme.primary,
-                              fontWeight: FontWeight.w800,
-                            ),
-                      ),
+                    Text(
+                      lineTotal,
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                            color: scheme.primary,
+                            fontWeight: FontWeight.w800,
+                          ),
                     ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    controls,
                   ],
                 ),
               ],
@@ -750,6 +721,13 @@ class _CartLine extends StatelessWidget {
                 ),
                 const SizedBox(width: 12),
                 controls,
+                const SizedBox(width: 8),
+                IconButton(
+                  tooltip: 'Remove item',
+                  onPressed: onRemove,
+                  icon: Icon(Icons.delete_outline_rounded,
+                      color: scheme.error),
+                ),
               ],
             ),
     );
