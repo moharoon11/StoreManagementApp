@@ -159,18 +159,6 @@ class _PosCheckoutViewState extends State<PosCheckoutView> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (provider.cartItems.isNotEmpty)
-            Row(
-              children: [
-                const Spacer(),
-                StatusPill(
-                  label:
-                      '${formatQuantity(provider.cartCount)} · ₹${provider.cartTotal.toStringAsFixed(0)}',
-                  color: Theme.of(context).colorScheme.primary,
-                ),
-              ],
-            ),
-          if (provider.cartItems.isNotEmpty) const SizedBox(height: 8),
           Expanded(
             child: LayoutBuilder(
               builder: (context, constraints) {
@@ -203,7 +191,9 @@ class _PosCheckoutViewState extends State<PosCheckoutView> {
           ),
           if (compact && provider.cartItems.isNotEmpty) ...[
             const SizedBox(height: 12),
-            const CartSummaryBar(),
+            CartSummaryBar(
+              onClear: () => confirmClearSale(context, provider),
+            ),
           ],
         ],
       ),
@@ -427,24 +417,32 @@ class _SellProductCard extends StatelessWidget {
         if (removeAction != null) ...[
           removeAction,
           const SizedBox(width: 6),
-          TextButton(
-            onPressed: () => editCartQuantity(
-              context,
-              provider,
-              product,
-              selectedQuantity,
-            ),
-            style: TextButton.styleFrom(
-              minimumSize: const Size(0, 30),
-              padding: const EdgeInsets.symmetric(horizontal: 4),
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            ),
-            child: Text(
-              formatQuantity(selectedQuantity),
-              style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    color: scheme.onSurface,
-                  ),
+          Tooltip(
+            message: 'Tap to edit quantity',
+            child: TextButton(
+              onPressed: () => editCartQuantity(
+                context,
+                provider,
+                product,
+                selectedQuantity,
+              ),
+              style: TextButton.styleFrom(
+                minimumSize: const Size(36, 30),
+                padding: const EdgeInsets.symmetric(horizontal: 7),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                backgroundColor: scheme.surface,
+                side: BorderSide(color: scheme.outlineVariant),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+              ),
+              child: Text(
+                formatQuantity(selectedQuantity),
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: scheme.onSurface,
+                    ),
+              ),
             ),
           ),
           const SizedBox(width: 6),
@@ -508,7 +506,7 @@ class _SellProductCard extends StatelessWidget {
                           style: Theme.of(context)
                               .textTheme
                               .titleMedium
-                              ?.copyWith(fontSize: 15.5),
+                              ?.copyWith(fontSize: 14),
                         ),
                       ),
                       actionRow,
@@ -610,11 +608,11 @@ class _SellProductImage extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final borderRadius = BorderRadius.circular(dense ? 18 : 20);
     final image = Container(
-      width: compact ? 72 : double.infinity,
+      width: compact ? 56 : double.infinity,
       height: compact
-          ? 72
+          ? 56
           : dense
-              ? 68
+              ? 58
               : 82,
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(

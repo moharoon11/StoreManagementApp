@@ -20,9 +20,10 @@ bool _isProcessing = false;
 /// Compact tappable bar that appears whenever the cart has items.
 /// Tap it to review the cart and check out.
 class CartSummaryBar extends StatelessWidget {
-  const CartSummaryBar({super.key, this.onTap});
+  const CartSummaryBar({super.key, this.onTap, this.onClear});
 
   final VoidCallback? onTap;
+  final VoidCallback? onClear;
 
   @override
   Widget build(BuildContext context) {
@@ -32,75 +33,87 @@ class CartSummaryBar extends StatelessWidget {
     return Material(
       color: Colors.transparent,
       borderRadius: BorderRadius.circular(24),
-      child: InkWell(
-        onTap: onTap ?? () => openCart(context),
-        borderRadius: BorderRadius.circular(24),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-          decoration: BoxDecoration(
-            color: scheme.surface,
-            border: Border.all(color: scheme.primary.withValues(alpha: .24)),
-            borderRadius: BorderRadius.circular(24),
-            boxShadow: [
-              BoxShadow(
-                color: scheme.shadow.withValues(alpha: .08),
-                blurRadius: 24,
-                offset: const Offset(0, 10),
-              ),
-            ],
-          ),
-          child: Row(children: [
-            Container(
-              width: 48,
-              height: 48,
-              decoration: BoxDecoration(
-                color: scheme.primary.withValues(alpha: .12),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+        decoration: BoxDecoration(
+          color: scheme.surface,
+          border: Border.all(color: scheme.primary.withValues(alpha: .24)),
+          borderRadius: BorderRadius.circular(24),
+          boxShadow: [
+            BoxShadow(
+              color: scheme.shadow.withValues(alpha: .08),
+              blurRadius: 24,
+              offset: const Offset(0, 10),
+            ),
+          ],
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: InkWell(
+                onTap: onTap ?? () => openCart(context),
                 borderRadius: BorderRadius.circular(18),
-              ),
-              child: Center(
-                child: Badge(
-                  label: Text(formatQuantity(provider.cartCount)),
-                  backgroundColor: scheme.primary,
-                  textColor: scheme.onPrimary,
-                  child: Icon(
-                    Icons.shopping_bag_outlined,
-                    color: scheme.primary,
-                    size: 22,
-                  ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 48,
+                      height: 48,
+                      decoration: BoxDecoration(
+                        color: scheme.primary.withValues(alpha: .12),
+                        borderRadius: BorderRadius.circular(18),
+                      ),
+                      child: Center(
+                        child: Badge(
+                          label: Text(formatQuantity(provider.cartCount)),
+                          backgroundColor: scheme.primary,
+                          textColor: scheme.onPrimary,
+                          child: Icon(Icons.shopping_bag_outlined,
+                              color: scheme.primary, size: 22),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Review & pay',
+                              style: Theme.of(context).textTheme.titleSmall),
+                          const SizedBox(height: 3),
+                          Text(
+                            'Tap to review sale',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                  color: scheme.onSurface.withValues(alpha: .62),
+                                ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      '₹${provider.cartTotal.toStringAsFixed(0)}',
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                            color: scheme.primary,
+                          ),
+                    ),
+                    const SizedBox(width: 4),
+                    Icon(Icons.arrow_forward_rounded,
+                        size: 18, color: scheme.onSurface.withValues(alpha: .5)),
+                  ],
                 ),
               ),
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Review & pay',
-                    style: Theme.of(context).textTheme.titleSmall,
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    '${formatQuantity(provider.cartCount)} item${provider.cartCount == 1 ? '' : 's'} ready for checkout',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: scheme.onSurface.withValues(alpha: .62),
-                        ),
-                  ),
-                ],
+            if (onClear != null) ...[
+              const SizedBox(width: 4),
+              IconButton(
+                tooltip: 'Clear all items',
+                onPressed: onClear,
+                icon: Icon(Icons.delete_sweep_outlined, color: scheme.error),
               ),
-            ),
-            Text(
-              '₹${provider.cartTotal.toStringAsFixed(0)}',
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    color: scheme.primary,
-                  ),
-            ),
-            const SizedBox(width: 8),
-            Icon(Icons.arrow_forward_rounded,
-                size: 18, color: scheme.onSurface.withValues(alpha: .5)),
-          ]),
+            ],
+          ],
         ),
       ),
     );
@@ -199,6 +212,31 @@ Future<void> editCartQuantity(BuildContext context, AppProvider provider,
   }
 }
 
+Future<void> confirmClearSale(
+  BuildContext context,
+  AppProvider provider,
+) async {
+  final shouldClear = await showDialog<bool>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      icon: const Icon(Icons.delete_sweep_outlined),
+      title: const Text('Clear this sale?'),
+      content: const Text('All selected products will be removed.'),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(dialogContext, false),
+          child: const Text('Keep sale'),
+        ),
+        FilledButton.tonal(
+          onPressed: () => Navigator.pop(dialogContext, true),
+          child: const Text('Clear sale'),
+        ),
+      ],
+    ),
+  );
+  if (shouldClear == true) provider.clearCart();
+}
+
 /// Owns its controller for the entire lifetime of the route. Disposing an
 /// externally-created controller immediately after Navigator.pop can race the
 /// dialog's exit animation and leave the TextField with a disposed controller.
@@ -235,10 +273,11 @@ class _CartQuantityDialogState extends State<_CartQuantityDialog> {
   }
 
   void _save() {
-    final quantity = double.tryParse(_controller.text);
-    if (quantity == null || quantity <= 0 || quantity > widget.stock) {
+    final text = _controller.text.trim();
+    final quantity = text.isEmpty ? 0.0 : double.tryParse(text);
+    if (quantity == null || quantity < 0 || quantity > widget.stock) {
       setState(() {
-        _errorText = 'Enter a quantity from 0.001 to '
+        _errorText = 'Enter 0 or a quantity up to '
             '${formatQuantity(widget.stock)} ${widget.unit}.';
       });
       return;
@@ -248,26 +287,37 @@ class _CartQuantityDialogState extends State<_CartQuantityDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-        title: Text('Quantity (${widget.unit})'),
-        content: TextField(
-          controller: _controller,
-          autofocus: true,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          onChanged: (_) {
-            if (_errorText != null) setState(() => _errorText = null);
-          },
-          decoration: InputDecoration(
-            labelText: 'Quantity',
-            helperText:
-                'Available: ${formatQuantity(widget.stock)} ${widget.unit}',
-            errorText: _errorText,
-          ),
+        icon: const Icon(Icons.edit_note_rounded),
+        title: const Text('Edit quantity'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            TextField(
+              controller: _controller,
+              autofocus: true,
+              keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
+              onChanged: (_) {
+                if (_errorText != null) setState(() => _errorText = null);
+              },
+              decoration: InputDecoration(
+                labelText: 'Quantity (${widget.unit})',
+                helperText: 'Available: ${formatQuantity(widget.stock)}',
+                errorText: _errorText,
+                border: const OutlineInputBorder(),
+              ),
+            ),
+          ],
         ),
         actions: [
           TextButton(
+              onPressed: () => Navigator.pop(context, 0.0),
+              child: const Text('Remove item')),
+          TextButton(
               onPressed: () => Navigator.pop(context),
               child: const Text('Cancel')),
-          FilledButton(onPressed: _save, child: const Text('Save')),
+          FilledButton(onPressed: _save, child: const Text('Save quantity')),
         ],
       );
 }
@@ -305,51 +355,49 @@ class CartPanel extends StatelessWidget {
           final tightHeight = constraints.maxHeight < 560;
           final sectionGap = tightHeight ? 6.0 : 10.0;
           return Column(children: [
-            Row(children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Current sale',
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    const SizedBox(height: 4),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 3,
-                      ),
-                      decoration: BoxDecoration(
-                        color: scheme.primary.withValues(alpha: .10),
-                        borderRadius: BorderRadius.circular(99),
-                      ),
-                      child: Text(
-                        '${formatQuantity(provider.cartCount)} item${provider.cartCount == 1 ? '' : 's'}',
-                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                              color: scheme.primary,
-                              fontWeight: FontWeight.w700,
-                            ),
-                      ),
-                    ),
-                  ],
-                ),
+            Container(
+              padding: EdgeInsets.all(tightHeight ? 10 : 14),
+              decoration: BoxDecoration(
+                color: scheme.primaryContainer.withValues(alpha: .48),
+                borderRadius: BorderRadius.circular(20),
               ),
-              IconButton(
-                onPressed: provider.clearCart,
-                tooltip: 'Clear cart',
-                style: IconButton.styleFrom(
-                  minimumSize: const Size.square(40),
-                  maximumSize: const Size.square(40),
-                  padding: EdgeInsets.zero,
-                  backgroundColor: scheme.error.withValues(alpha: .10),
-                ),
-                icon: Icon(Icons.delete_sweep_outlined,
-                    size: 20, color: scheme.error),
+              child: Row(
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: scheme.primary,
+                      borderRadius: BorderRadius.circular(15),
+                    ),
+                    child: Icon(Icons.shopping_bag_outlined,
+                        color: scheme.onPrimary, size: 23),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Your sale',
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          '${provider.cartItems.length} products · ${formatQuantity(provider.cartCount)} items',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style:
+                              Theme.of(context).textTheme.bodySmall?.copyWith(
+                                    color: scheme.onSurfaceVariant,
+                                  ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
-            ]),
-            SizedBox(height: sectionGap),
-            Divider(height: 1, color: scheme.outlineVariant),
+            ),
             SizedBox(height: sectionGap),
             Expanded(
               child: provider.cartItems.isEmpty
@@ -369,6 +417,8 @@ class CartPanel extends StatelessWidget {
                           onDecrease: () =>
                               provider.removeFromCart(product['id'] as int),
                           onIncrease: () => provider.addToCart(product),
+                          onRemove: () => provider.setCartQuantity(
+                              product['id'] as int, 0),
                           onEdit: () =>
                               editCartQuantity(context, provider, product, qty),
                         );
@@ -376,28 +426,41 @@ class CartPanel extends StatelessWidget {
                     ),
             ),
             SizedBox(height: sectionGap),
-            Divider(height: 1, color: scheme.outlineVariant),
-            SizedBox(height: sectionGap),
-            Row(children: [
-              Text('Total', style: Theme.of(context).textTheme.titleSmall),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Align(
-                  alignment: Alignment.centerRight,
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerRight,
-                    child: Text(
-                      '₹${provider.cartTotal.toStringAsFixed(2)}',
-                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                            color: scheme.primary,
-                          ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              decoration: BoxDecoration(
+                color: scheme.surfaceContainerHighest.withValues(alpha: .42),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Amount due',
+                            style: Theme.of(context).textTheme.bodySmall),
+                        Text(
+                          '₹${provider.cartTotal.toStringAsFixed(2)}',
+                          style: Theme.of(context)
+                              .textTheme
+                              .titleLarge
+                              ?.copyWith(color: scheme.primary),
+                        ),
+                      ],
                     ),
                   ),
-                ),
+                  Text(
+                    '${formatQuantity(provider.cartCount)} items',
+                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                          fontWeight: FontWeight.w600,
+                        ),
+                  ),
+                ],
               ),
-            ]),
-            const SizedBox(height: 6),
+            ),
+            const SizedBox(height: 8),
             SizedBox(
               width: double.infinity,
               child: FilledButton.icon(
@@ -507,6 +570,7 @@ class _CartLine extends StatelessWidget {
     required this.compact,
     required this.onDecrease,
     required this.onIncrease,
+    required this.onRemove,
     required this.onEdit,
   });
 
@@ -515,11 +579,36 @@ class _CartLine extends StatelessWidget {
   final bool compact;
   final VoidCallback onDecrease;
   final VoidCallback onIncrease;
+  final VoidCallback onRemove;
   final VoidCallback onEdit;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final imageUrl = (product['imageUrl'] ?? '').toString();
+    final imageSize = compact ? 48.0 : 54.0;
+    final productImage = ClipRRect(
+      borderRadius: BorderRadius.circular(13),
+      child: SizedBox(
+        width: imageSize,
+        height: imageSize,
+        child: imageUrl.isEmpty
+            ? ColoredBox(
+                color: scheme.primary.withValues(alpha: .08),
+                child: Icon(Icons.inventory_2_outlined,
+                    color: scheme.primary, size: 23),
+              )
+            : Image.network(
+                imageUrl,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => ColoredBox(
+                  color: scheme.primary.withValues(alpha: .08),
+                  child: Icon(Icons.inventory_2_outlined,
+                      color: scheme.primary, size: 23),
+                ),
+              ),
+      ),
+    );
     final lineTotal =
         '₹${((product['sellingPrice'] as num).toDouble() * quantity).toStringAsFixed(2)}';
     final controls = Container(
@@ -538,16 +627,22 @@ class _CartLine extends StatelessWidget {
             padding: EdgeInsets.zero,
             icon: const Icon(Icons.remove_rounded, size: 16),
           ),
-          TextButton(
-            onPressed: onEdit,
-            style: TextButton.styleFrom(
-              minimumSize: const Size(0, 30),
-              padding: const EdgeInsets.symmetric(horizontal: 6),
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            ),
-            child: Text(
-              formatProductQuantity(quantity, product),
-              style: Theme.of(context).textTheme.labelMedium,
+          Tooltip(
+            message: 'Tap to edit quantity',
+            child: TextButton.icon(
+              onPressed: onEdit,
+              style: TextButton.styleFrom(
+              minimumSize: const Size(0, 42),
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              icon: const Icon(Icons.edit_outlined, size: 17),
+              label: Text(
+                formatProductQuantity(quantity, product),
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+              ),
             ),
           ),
           IconButton(
@@ -559,6 +654,13 @@ class _CartLine extends StatelessWidget {
               size: 16,
               color: scheme.primary,
             ),
+          ),
+          IconButton(
+            tooltip: 'Remove item',
+            onPressed: onRemove,
+            constraints: const BoxConstraints.tightFor(width: 42, height: 42),
+            icon: Icon(Icons.delete_outline_rounded,
+                size: 20, color: scheme.error),
           ),
         ],
       ),
@@ -575,11 +677,19 @@ class _CartLine extends StatelessWidget {
           ? Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  (product['name'] ?? '').toString(),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.titleSmall,
+                Row(
+                  children: [
+                    productImage,
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        (product['name'] ?? '').toString(),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.titleSmall,
+                      ),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 4),
                 Text(
@@ -618,6 +728,8 @@ class _CartLine extends StatelessWidget {
             )
           : Row(
               children: [
+                productImage,
+                const SizedBox(width: 10),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
