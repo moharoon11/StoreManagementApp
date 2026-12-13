@@ -10,6 +10,7 @@ import '../../services/invoice_pdf_service.dart';
 import '../../services/platform_capabilities.dart';
 import '../../services/storage_service.dart';
 import '../../utils/quantity_utils.dart';
+import '../../utils/money_format.dart';
 import '../../utils/amount_range_input_formatter.dart';
 import '../../widgets/ui_breakpoints.dart';
 import '../../widgets/workspace_ui.dart';
@@ -640,16 +641,16 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                                 ),
                                 StatTile(
                                   label: 'Grand total',
-                                  value: '₹${grandTotal.toStringAsFixed(2)}',
+                                  value: '₹${formatMoney(grandTotal)}',
                                   icon: Icons.payments_outlined,
                                   color: scheme.secondary,
                                   note: discountAmount > 0
-                                      ? '₹${discountAmount.toStringAsFixed(2)} discount applied'
+                                      ? '₹${formatMoney(discountAmount)} discount applied'
                                       : 'Current bill amount',
                                 ),
                                 StatTile(
                                   label: 'Balance due',
-                                  value: '₹${balanceDue.toStringAsFixed(2)}',
+                                  value: '₹${formatMoney(balanceDue)}',
                                   icon: Icons.account_balance_wallet_outlined,
                                   color: balanceDue > 0
                                       ? scheme.error
@@ -969,7 +970,7 @@ class _CheckoutDetailsPanel extends StatelessWidget {
                   suffixText:
                       discountType == _DiscountType.percentage ? '%' : null,
                   helperText: discountAmount > 0
-                      ? 'You save ₹${discountAmount.toStringAsFixed(2)}'
+                      ? 'You save ₹${formatMoney(discountAmount)}'
                       : 'Optional discount for this bill',
                 ),
               ),
@@ -994,7 +995,7 @@ class _CheckoutDetailsPanel extends StatelessWidget {
                   Expanded(
                     child: _MiniSummaryCard(
                       label: discountAmount > 0 ? 'Payable total' : 'Total',
-                      value: '₹${grandTotal.toStringAsFixed(2)}',
+                      value: '₹${formatMoney(grandTotal)}',
                       color: scheme.primary,
                     ),
                   ),
@@ -1002,7 +1003,7 @@ class _CheckoutDetailsPanel extends StatelessWidget {
                   Expanded(
                     child: _MiniSummaryCard(
                       label: 'Balance due',
-                      value: '₹${balanceDue.toStringAsFixed(2)}',
+                      value: '₹${formatMoney(balanceDue)}',
                       color: balanceDue > 0 ? scheme.error : scheme.secondary,
                     ),
                   ),
@@ -1059,7 +1060,7 @@ class _CheckoutReviewPanel extends StatelessWidget {
               ),
               const Spacer(),
               Text(
-                '₹${grandTotal.toStringAsFixed(2)}',
+                '₹${formatMoney(grandTotal)}',
                 style: Theme.of(context).textTheme.headlineSmall,
               ),
             ],
@@ -1123,7 +1124,7 @@ class _CheckoutItemTile extends StatelessWidget {
                 ),
               ),
               Text(
-                '₹${line.total.toStringAsFixed(2)}',
+                '₹${formatMoney(line.total)}',
                 style: Theme.of(context)
                     .textTheme
                     .titleSmall
@@ -1153,7 +1154,7 @@ class _CheckoutItemTile extends StatelessWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  '₹${line.price.toStringAsFixed(2)} per unit',
+                  '₹${formatMoney(line.price)} per unit',
                   textAlign: TextAlign.right,
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         color: scheme.onSurface.withValues(alpha: .62),
@@ -1228,13 +1229,13 @@ class _CheckoutBottomSummary extends StatelessWidget {
         ),
         const SizedBox(height: 4),
         Text(
-          '₹${grandTotal.toStringAsFixed(2)}',
+          '₹${formatMoney(grandTotal)}',
           style: Theme.of(context).textTheme.headlineSmall,
         ),
         const SizedBox(height: 4),
         Text(
           balanceDue > 0
-              ? '₹${balanceDue.toStringAsFixed(2)} still due'
+              ? '₹${formatMoney(balanceDue)} still due'
               : 'Fully received',
           style: Theme.of(context).textTheme.bodySmall?.copyWith(
                 color: balanceDue > 0 ? scheme.error : scheme.secondary,
