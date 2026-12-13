@@ -159,19 +159,18 @@ class _PosCheckoutViewState extends State<PosCheckoutView> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Text('Sell', style: Theme.of(context).textTheme.titleLarge),
-              const Spacer(),
-              if (provider.cartItems.isNotEmpty)
+          if (provider.cartItems.isNotEmpty)
+            Row(
+              children: [
+                const Spacer(),
                 StatusPill(
                   label:
                       '${formatQuantity(provider.cartCount)} · ₹${provider.cartTotal.toStringAsFixed(0)}',
                   color: Theme.of(context).colorScheme.primary,
                 ),
-            ],
-          ),
-          const SizedBox(height: 12),
+              ],
+            ),
+          if (provider.cartItems.isNotEmpty) const SizedBox(height: 8),
           Expanded(
             child: LayoutBuilder(
               builder: (context, constraints) {
@@ -433,14 +432,22 @@ class _SellProductCard extends StatelessWidget {
       ],
     );
 
+    Widget tappableCard(Widget child) => GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: stock > 0 ? () => provider.addToCart(product) : null,
+          child: child,
+        );
+
     if (compact) {
-      return SurfacePanel(
+      return tappableCard(SurfacePanel(
         padding: const EdgeInsets.all(8),
         child: Row(
           children: [
             _SellProductImage(
               imageUrl: imageUrl,
               compact: true,
+              stock: stock,
+              showStockBadge: false,
               selectedQuantity: selectedQuantity,
             ),
             const SizedBox(width: 10),
@@ -448,13 +455,22 @@ class _SellProductCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    (product['name'] ?? '').toString(),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                          fontSize: 15,
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          (product['name'] ?? '').toString(),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style:
+                              Theme.of(context).textTheme.titleSmall?.copyWith(
+                                    fontSize: 15,
+                                  ),
                         ),
+                      ),
+                      const SizedBox(width: 6),
+                      _StockBadge(stock: stock),
+                    ],
                   ),
                   const SizedBox(height: 2),
                   Text(
@@ -483,10 +499,10 @@ class _SellProductCard extends StatelessWidget {
             ),
           ],
         ),
-      );
+      ));
     }
 
-    return SurfacePanel(
+    return tappableCard(SurfacePanel(
       padding: EdgeInsets.all(dense ? 9 : 10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -494,6 +510,7 @@ class _SellProductCard extends StatelessWidget {
           _SellProductImage(
             imageUrl: imageUrl,
             dense: dense,
+            stock: stock,
             selectedQuantity: selectedQuantity,
           ),
           SizedBox(height: dense ? 6 : 8),
@@ -541,17 +558,6 @@ class _SellProductCard extends StatelessWidget {
                         color: stock > 0 ? scheme.primary : scheme.error,
                       ),
                     ),
-                    SizedBox(height: dense ? 2 : 6),
-                    Text(
-                      stock > 0
-                          ? '${formatProductQuantity(stock, product)} left'
-                          : 'Out of stock',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: stock > 0 ? scheme.secondary : scheme.error,
-                          ),
-                    ),
                   ],
                 ),
               ),
@@ -561,21 +567,25 @@ class _SellProductCard extends StatelessWidget {
           ),
         ],
       ),
-    );
+    ));
   }
 }
 
 class _SellProductImage extends StatelessWidget {
   const _SellProductImage({
     required this.imageUrl,
+    required this.stock,
     this.compact = false,
     this.dense = false,
+    this.showStockBadge = true,
     this.selectedQuantity = 0,
   });
 
   final String imageUrl;
+  final double stock;
   final bool compact;
   final bool dense;
+  final bool showStockBadge;
   final double selectedQuantity;
 
   @override
@@ -611,41 +621,91 @@ class _SellProductImage extends StatelessWidget {
             ),
     );
 
-    if (selectedQuantity <= 0) return image;
+    if (selectedQuantity <= 0 && !showStockBadge) return image;
 
     return Stack(
       children: [
         image,
-        Positioned(
-          top: 5,
-          right: 5,
-          child: Container(
-            padding: EdgeInsets.symmetric(
-              horizontal: compact ? 5 : 6,
-              vertical: compact ? 2 : 2.5,
-            ),
-            decoration: BoxDecoration(
-              color: scheme.primary,
-              borderRadius: BorderRadius.circular(999),
-              boxShadow: [
-                BoxShadow(
-                  color: scheme.shadow.withValues(alpha: .14),
-                  blurRadius: 6,
-                  offset: const Offset(0, 2),
-                ),
-              ],
-            ),
-            child: Text(
-              formatQuantity(selectedQuantity),
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: scheme.onPrimary,
-                    fontWeight: FontWeight.w700,
-                    fontSize: compact ? 10 : 10.5,
+        if (showStockBadge)
+          Positioned(
+            top: 5,
+            right: 5,
+            child: _StockBadge(stock: stock),
+          ),
+        if (selectedQuantity > 0)
+          Positioned(
+            top: 5,
+            left: 5,
+            child: Container(
+              padding: EdgeInsets.symmetric(
+                horizontal: compact ? 5 : 6,
+                vertical: compact ? 2 : 2.5,
+              ),
+              decoration: BoxDecoration(
+                color: scheme.primary,
+                borderRadius: BorderRadius.circular(999),
+                boxShadow: [
+                  BoxShadow(
+                    color: scheme.shadow.withValues(alpha: .14),
+                    blurRadius: 6,
+                    offset: const Offset(0, 2),
                   ),
+                ],
+              ),
+              child: Text(
+                formatQuantity(selectedQuantity),
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: scheme.onPrimary,
+                      fontWeight: FontWeight.w700,
+                      fontSize: compact ? 10 : 10.5,
+                    ),
+              ),
             ),
           ),
-        ),
       ],
+    );
+  }
+}
+
+class _StockBadge extends StatelessWidget {
+  const _StockBadge({required this.stock});
+
+  final double stock;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final available = stock > 0;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+      decoration: BoxDecoration(
+        color: available ? scheme.surface : scheme.errorContainer,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(
+          color: available
+              ? scheme.outlineVariant
+              : scheme.error.withValues(alpha: .35),
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            Icons.inventory_2_outlined,
+            size: 11,
+            color: available ? scheme.secondary : scheme.error,
+          ),
+          const SizedBox(width: 3),
+          Text(
+            '${formatQuantity(stock)} left',
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  fontSize: 9.5,
+                  fontWeight: FontWeight.w700,
+                  color: available ? scheme.onSurface : scheme.error,
+                ),
+          ),
+        ],
+      ),
     );
   }
 }
