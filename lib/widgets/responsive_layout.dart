@@ -88,6 +88,13 @@ const _navItems = <_Destination>[
     selectedIcon: Icons.storefront_rounded,
     accent: Color(0xFF0D9488),
   ),
+  _Destination(
+    title: 'More',
+    subtitle: 'All store tools and settings',
+    icon: Icons.dashboard_customize_outlined,
+    selectedIcon: Icons.dashboard_customize_rounded,
+    accent: Color(0xFF0F766E),
+  ),
 ];
 
 class ResponsiveLayout extends StatelessWidget {
@@ -104,6 +111,7 @@ class ResponsiveLayout extends StatelessWidget {
     StockManagementView(),
     SalesReportsView(),
     StoreProfileView(),
+    _MoreWorkspaceView(),
   ];
 
   @override
@@ -148,7 +156,7 @@ class ResponsiveLayout extends StatelessWidget {
               selectedIndex: _bottomIndex(provider.selectedNavIndex),
               onSelect: (index) {
                 if (index == 4) {
-                  _showMore(context);
+                  provider.setNavIndex(10);
                   return;
                 }
                 provider.setNavIndex([0, 1, 2, 3][index]);
@@ -242,6 +250,196 @@ class ResponsiveLayout extends StatelessWidget {
             ),
           );
         },
+      ),
+    );
+  }
+}
+
+class _MoreWorkspaceView extends StatefulWidget {
+  const _MoreWorkspaceView();
+
+  @override
+  State<_MoreWorkspaceView> createState() => _MoreWorkspaceViewState();
+}
+
+class _MoreWorkspaceViewState extends State<_MoreWorkspaceView>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _bannerMotion = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1500),
+  )..repeat(reverse: true);
+
+  @override
+  void dispose() {
+    _bannerMotion.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final provider = context.watch<AppProvider>();
+    final scheme = Theme.of(context).colorScheme;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final bannerHeight =
+            (constraints.maxHeight * .30).clamp(150.0, 220.0).toDouble();
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+          child: Column(
+            children: [
+              SizedBox(
+                height: bannerHeight,
+                width: double.infinity,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [Color(0xFF087D70), Color(0xFF15A58C)],
+                    ),
+                    borderRadius: BorderRadius.circular(24),
+                  ),
+                  child: Row(
+                    children: [
+                      AnimatedBuilder(
+                        animation: _bannerMotion,
+                        builder: (context, child) => Transform.translate(
+                          offset: Offset(0, -4 * _bannerMotion.value),
+                          child: child,
+                        ),
+                        child: Container(
+                          width: 68,
+                          height: 68,
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: .18),
+                            borderRadius: BorderRadius.circular(22),
+                            border: Border.all(
+                                color: Colors.white.withValues(alpha: .28)),
+                          ),
+                          child: const Icon(Icons.storefront_rounded,
+                              color: Colors.white, size: 38),
+                        ),
+                      ),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'SuperBill',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 23,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            const SizedBox(height: 5),
+                            Text(
+                              'Everything your store needs,\nin one place ✨',
+                              style: TextStyle(
+                                color: Colors.white.withValues(alpha: .86),
+                                height: 1.3,
+                                fontSize: 13,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Icon(Icons.auto_awesome_rounded,
+                          color: Colors.white.withValues(alpha: .72), size: 24),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Expanded(
+                child: GridView.builder(
+                  padding: EdgeInsets.zero,
+                  itemCount: _navItems.length - 1,
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 3,
+                    mainAxisSpacing: 9,
+                    crossAxisSpacing: 9,
+                    childAspectRatio: 1.12,
+                  ),
+                  itemBuilder: (context, index) {
+                    final item = _navItems[index];
+                    final selected = provider.selectedNavIndex == index;
+                    return _MoreGridTile(
+                      item: item,
+                      selected: selected,
+                      onTap: () => provider.setNavIndex(index),
+                    );
+                  },
+                ),
+              ),
+              SizedBox(
+                width: double.infinity,
+                child: TextButton.icon(
+                  onPressed: provider.logout,
+                  icon: Icon(Icons.logout_rounded, color: scheme.error),
+                  label: Text('Sign out',
+                      style: TextStyle(color: scheme.error)),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _MoreGridTile extends StatelessWidget {
+  const _MoreGridTile({
+    required this.item,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final _Destination item;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = item.accent;
+    return Material(
+      color: selected ? accent.withValues(alpha: .12) : Colors.white,
+      borderRadius: BorderRadius.circular(17),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(17),
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(17),
+            border: Border.all(
+              color: selected ? accent.withValues(alpha: .3) : const Color(0xFFE5ECEA),
+            ),
+          ),
+          padding: const EdgeInsets.all(8),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(selected ? item.selectedIcon : item.icon,
+                  color: accent, size: 25),
+              const SizedBox(height: 6),
+              Text(
+                item.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

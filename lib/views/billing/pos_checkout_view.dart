@@ -229,28 +229,33 @@ class _ProductBrowser extends StatelessWidget {
       child: LayoutBuilder(
         builder: (context, constraints) {
           final phone = constraints.maxWidth < 460;
+          final useList = phone && constraints.maxWidth < 380;
           final columns = phone
-              ? 1
+              ? (useList ? 1 : 2)
               : math.max(
                   1,
                   (constraints.maxWidth / 214).floor(),
                 );
-          final useList = phone;
           final cardExtent = columns == 1 && !useList
               ? 128.0
               : phone
-                  ? 194.0
+                  ? 196.0
                   : 236.0;
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               SizedBox(
-                width: constraints.maxWidth < 420 ? constraints.maxWidth : 320,
+                width: constraints.maxWidth < 330 ? constraints.maxWidth : 300,
                 child: TextField(
                   onChanged: onSearchChanged,
                   decoration: const InputDecoration(
                     hintText: 'Search product',
                     prefixIcon: Icon(Icons.search_rounded),
+                    isDense: true,
+                    contentPadding: EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
                   ),
                 ),
               ),

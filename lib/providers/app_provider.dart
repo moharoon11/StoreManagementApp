@@ -174,7 +174,7 @@ class AppProvider extends ChangeNotifier with WidgetsBindingObserver {
     _storeLogoUrl = state['storeLogoUrl']?.toString() ?? '';
     final savedNavIndex = state['selectedNavIndex'];
     if (savedNavIndex is num) {
-      _selectedNavIndex = savedNavIndex.toInt().clamp(0, 9).toInt();
+      _selectedNavIndex = savedNavIndex.toInt().clamp(0, 10).toInt();
     }
   }
 

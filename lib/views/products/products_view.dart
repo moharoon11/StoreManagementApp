@@ -803,29 +803,34 @@ class _ProductGridPanel extends StatelessWidget {
       child: LayoutBuilder(
         builder: (context, constraints) {
           final phone = constraints.maxWidth < 460;
+          final useList = phone && constraints.maxWidth < 380;
           final columns = phone
-              ? 1
+              ? (useList ? 1 : 2)
               : math.max(
                   1,
                   (constraints.maxWidth / 228).floor(),
                 );
-          final useList = phone;
           final cardExtent = columns == 1 && !useList
               ? 166.0
               : phone
-                  ? 222.0
+                  ? 210.0
                   : 312.0;
 
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               SizedBox(
-                width: constraints.maxWidth < 420 ? constraints.maxWidth : 340,
+                width: constraints.maxWidth < 330 ? constraints.maxWidth : 300,
                 child: TextField(
                   onChanged: onSearchChanged,
                   decoration: InputDecoration(
                     hintText: 'Search your catalogue',
                     prefixIcon: const Icon(Icons.search_rounded),
+                    isDense: true,
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
                     suffixIcon: searchTerm.isEmpty
                         ? null
                         : const Icon(Icons.tune_rounded),
