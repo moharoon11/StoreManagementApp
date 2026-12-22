@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
@@ -11,6 +9,7 @@ import '../../services/api_service.dart';
 import '../../services/catalogue_service.dart';
 import '../../utils/quantity_utils.dart';
 import '../../widgets/adaptive_image_preview.dart';
+import '../../widgets/reference_catalogue_layout.dart';
 import '../../widgets/workspace_ui.dart';
 import 'product_edit_view.dart';
 
@@ -23,12 +22,14 @@ class ProductsView extends StatefulWidget {
 
 class _ProductsViewState extends State<ProductsView> {
   bool _isLoading = true;
+  bool _hasSelectedAll = false;
   List<dynamic> _products = [];
   List<dynamic> _categories = [];
 
   String _searchTerm = '';
   int? _selectedCategoryId;
-  bool _showFavouritesOnly = false;
+  CatalogueFilter _filter = const CatalogueFilter();
+  final TextEditingController _searchController = TextEditingController();
 
   @override
   void initState() {
@@ -51,6 +52,11 @@ class _ProductsViewState extends State<ProductsView> {
       );
       if (res['success'] == true) {
         _categories = res['data'] ?? [];
+        if (!_hasSelectedAll &&
+            _selectedCategoryId == null &&
+            _categories.isNotEmpty) {
+          _selectedCategoryId = _categories.first['id'] as int?;
+        }
       }
     } catch (_) {}
   }
@@ -61,16 +67,22 @@ class _ProductsViewState extends State<ProductsView> {
         final categoryItems = await CatalogueService.fetchAcrossCategories(
           _categories,
           searchTerm: _searchTerm,
+          minPrice: _filter.minPrice,
+          maxPrice: _filter.maxPrice,
+          isFavourite: _filter.favouritesOnly,
+          sortByMostSold: _filter.sortByMostSold,
           forceRefresh: forceRefresh,
         );
-        // Do not allow the unstable root endpoint to discard category results.
-        // Categories proves these product pages are available to the user.
         var items = categoryItems;
         if (items.isEmpty) {
           try {
-              items = await CatalogueService.fetchProducts(
+            items = await CatalogueService.fetchProducts(
               searchTerm: _searchTerm,
-                forceRefresh: forceRefresh,
+              minPrice: _filter.minPrice,
+              maxPrice: _filter.maxPrice,
+              isFavourite: _filter.favouritesOnly,
+              sortByMostSold: _filter.sortByMostSold,
+              forceRefresh: forceRefresh,
             );
           } catch (_) {}
         }
@@ -85,6 +97,10 @@ class _ProductsViewState extends State<ProductsView> {
       final items = await CatalogueService.fetchProducts(
         categoryId: _selectedCategoryId,
         searchTerm: _searchTerm,
+        minPrice: _filter.minPrice,
+        maxPrice: _filter.maxPrice,
+        isFavourite: _filter.favouritesOnly,
+        sortByMostSold: _filter.sortByMostSold,
         forceRefresh: forceRefresh,
       );
       if (mounted) {
@@ -98,6 +114,12 @@ class _ProductsViewState extends State<ProductsView> {
         setState(() => _isLoading = false);
       }
     }
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
   }
 
   void _showAddProductModal() {
@@ -368,7 +390,7 @@ class _ProductsViewState extends State<ProductsView> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
-                            'New catalogue item',
+                            'New item',
                             style: Theme.of(context)
                                 .textTheme
                                 .labelMedium
@@ -473,9 +495,6 @@ class _ProductsViewState extends State<ProductsView> {
       ),
     );
     Navigator.of(context).push(addProductRoute);
-    // Do not dispose controllers while the route's exit animation still owns
-    // TextFields that depend on them. That was the source of the framework
-    // `_dependents.isEmpty` assertion even though the API saved the product.
     addProductRoute.completed.whenComplete(() {
       nameController.dispose();
       costPriceController.dispose();
@@ -485,171 +504,84 @@ class _ProductsViewState extends State<ProductsView> {
     });
   }
 
-  List<dynamic> _visibleProducts(AppProvider provider) {
-    if (!_showFavouritesOnly) return _products;
-    return _products.where((product) {
-      final map = Map<String, dynamic>.from(product as Map);
-      return provider.isFavourite(map['id'] as int);
-    }).toList(growable: false);
+  void _setFilter(CatalogueFilter filter) {
+    if (_filter == filter) return;
+    setState(() {
+      _filter = filter;
+      _isLoading = true;
+    });
+    _fetchProducts();
+  }
+
+  String get _headerTitle {
+    if (_selectedCategoryId == null) return 'Products';
+    for (final item in _categories) {
+      if (item is Map && item['id'] == _selectedCategoryId) {
+        final name = (item['name'] ?? '').toString().trim();
+        if (name.isNotEmpty) return name;
+      }
+    }
+    return 'Products';
   }
 
   @override
   Widget build(BuildContext context) {
-    final compact = MediaQuery.sizeOf(context).width < 760;
     final provider = context.watch<AppProvider>();
-    final visibleProducts = _visibleProducts(provider);
-    return WorkspacePage(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Text('Products', style: Theme.of(context).textTheme.titleLarge),
-              const Spacer(),
-              IconButton(
-                onPressed: () => _loadInitialData(forceRefresh: true),
-                icon: const Icon(Icons.refresh_rounded),
-                tooltip: 'Refresh products',
-              ),
-              FilledButton.icon(
-                onPressed: _showAddProductModal,
-                icon: const Icon(Icons.add_rounded, size: 18),
-                label: const Text('Add'),
-              ),
-            ],
+    return ReferenceCatalogueLayout(
+      title: _headerTitle,
+      categories: _categories,
+      selectedCategoryId: _selectedCategoryId,
+      onSelectCategory: (id) {
+        setState(() {
+          _selectedCategoryId = id;
+          _hasSelectedAll = id == null;
+          _isLoading = true;
+        });
+        _fetchProducts();
+      },
+      searchController: _searchController,
+      onSearchChanged: (value) {
+        _searchTerm = value;
+        _fetchProducts();
+      },
+      filter: _filter,
+      onFilterChanged: _setFilter,
+      products: _products,
+      loading: _isLoading,
+      onRefresh: () => _loadInitialData(forceRefresh: true),
+      emptyIcon: Icons.inventory_2_outlined,
+      emptyMessage:
+          _filter.favouritesOnly ? 'No favourite products' : 'No products found',
+      headerActions: [
+        IconButton(
+          tooltip: 'Refresh',
+          onPressed: () => _loadInitialData(forceRefresh: true),
+          icon: const Icon(
+            Icons.refresh_rounded,
+            size: 22,
+            color: CataloguePalette.textPrimary,
           ),
-          const SizedBox(height: 12),
-          if (!compact) ...[
-            AdaptiveWrapGrid(
-              minItemWidth: 180,
-              children: [
-                StatTile(
-                  label: 'Visible products',
-                  value: '${_products.length}',
-                  icon: Icons.inventory_2_outlined,
-                  color: Theme.of(context).colorScheme.primary,
-                ),
-                StatTile(
-                  label: 'Categories',
-                  value: '${_categories.length}',
-                  icon: Icons.account_tree_outlined,
-                  color: Theme.of(context).colorScheme.secondary,
-                ),
-                StatTile(
-                  label: 'Favourites',
-                  value: '${provider.favouriteProductIds.length}',
-                  icon: Icons.star_rounded,
-                  color: Theme.of(context).colorScheme.tertiary,
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-          ],
-          Expanded(
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final wide = constraints.maxWidth >= 980;
-                return wide
-                    ? Row(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          SizedBox(
-                            width: 268,
-                            child: _CatalogueFilters(
-                              categories: _categories,
-                              selectedCategoryId: _selectedCategoryId,
-                              showFavouritesOnly: _showFavouritesOnly,
-                              onSelectAll: () {
-                                setState(() {
-                                  _selectedCategoryId = null;
-                                  _showFavouritesOnly = false;
-                                });
-                                _fetchProducts();
-                              },
-                              onSelectFavourites: () {
-                                setState(() {
-                                  _selectedCategoryId = null;
-                                  _showFavouritesOnly = true;
-                                });
-                                _fetchProducts();
-                              },
-                              onSelectCategory: (id) {
-                                setState(() {
-                                  _selectedCategoryId = id;
-                                  _showFavouritesOnly = false;
-                                });
-                                _fetchProducts();
-                              },
-                            ),
-                          ),
-                          const SizedBox(width: 16),
-                          Expanded(
-                            child: _ProductGridPanel(
-                              isLoading: _isLoading,
-                              products: visibleProducts,
-                              searchTerm: _searchTerm,
-                              onSearchChanged: (value) {
-                                _searchTerm = value;
-                                _fetchProducts();
-                              },
-                              onEditProduct: _openProductEditor,
-                              onToggleFavourite: provider.toggleFavourite,
-                            ),
-                          ),
-                        ],
-                      )
-                    : Column(
-                        children: [
-                          SizedBox(
-                            height: 40,
-                            child: _FilterStrip(
-                              categories: _categories,
-                              selectedCategoryId: _selectedCategoryId,
-                              showFavouritesOnly: _showFavouritesOnly,
-                              onSelectAll: () {
-                                setState(() {
-                                  _selectedCategoryId = null;
-                                  _showFavouritesOnly = false;
-                                });
-                                _fetchProducts();
-                              },
-                              onSelectFavourites: () {
-                                setState(() {
-                                  _selectedCategoryId = null;
-                                  _showFavouritesOnly = true;
-                                });
-                                _fetchProducts();
-                              },
-                              onSelectCategory: (id) {
-                                setState(() {
-                                  _selectedCategoryId = id;
-                                  _showFavouritesOnly = false;
-                                });
-                                _fetchProducts();
-                              },
-                            ),
-                          ),
-                          const SizedBox(height: 14),
-                          Expanded(
-                            child: _ProductGridPanel(
-                              isLoading: _isLoading,
-                              products: visibleProducts,
-                              searchTerm: _searchTerm,
-                              onSearchChanged: (value) {
-                                _searchTerm = value;
-                                _fetchProducts();
-                              },
-                              onEditProduct: _openProductEditor,
-                              onToggleFavourite: provider.toggleFavourite,
-                            ),
-                          ),
-                        ],
-                      );
-              },
-            ),
+        ),
+        IconButton(
+          tooltip: 'Add product',
+          onPressed: _showAddProductModal,
+          icon: const Icon(
+            Icons.add_rounded,
+            size: 24,
+            color: CataloguePalette.accent,
           ),
-        ],
-      ),
+        ),
+      ],
+      productBuilder: (_, product) {
+        final productId = product['id'] as int;
+        return CatalogueProductCard(
+          product: product,
+          isFavourite: provider.isFavourite(productId),
+          onToggleFavourite: () => provider.toggleFavourite(productId),
+          showEditBadge: true,
+          onTap: () => _openProductEditor(product),
+        );
+      },
     );
   }
 
@@ -666,562 +598,6 @@ class _ProductsViewState extends State<ProductsView> {
     if (result == true) {
       _fetchProducts();
     }
-  }
-}
-
-class _CatalogueFilters extends StatelessWidget {
-  const _CatalogueFilters({
-    required this.categories,
-    required this.selectedCategoryId,
-    required this.showFavouritesOnly,
-    required this.onSelectAll,
-    required this.onSelectFavourites,
-    required this.onSelectCategory,
-  });
-
-  final List<dynamic> categories;
-  final int? selectedCategoryId;
-  final bool showFavouritesOnly;
-  final VoidCallback onSelectAll;
-  final VoidCallback onSelectFavourites;
-  final ValueChanged<int?> onSelectCategory;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return SurfacePanel(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('Browse catalogue',
-              style: Theme.of(context).textTheme.titleLarge),
-          const SizedBox(height: 6),
-          Text(
-            'Switch between all products, favourites, or a single category.',
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: scheme.onSurface.withValues(alpha: .62),
-                ),
-          ),
-          const SizedBox(height: 18),
-          _FilterTile(
-            label: 'All products',
-            icon: Icons.apps_rounded,
-            selected: !showFavouritesOnly && selectedCategoryId == null,
-            onTap: onSelectAll,
-          ),
-          const SizedBox(height: 10),
-          _FilterTile(
-            label: 'Favourites',
-            icon: Icons.star_rounded,
-            selected: showFavouritesOnly,
-            onTap: onSelectFavourites,
-          ),
-          const SizedBox(height: 16),
-          Expanded(
-            child: ListView.separated(
-              itemCount: categories.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 10),
-              itemBuilder: (context, index) {
-                final category = categories[index];
-                return _FilterTile(
-                  label: (category['name'] ?? 'Untitled').toString(),
-                  icon: Icons.folder_outlined,
-                  selected: !showFavouritesOnly &&
-                      selectedCategoryId == category['id'],
-                  onTap: () => onSelectCategory(category['id'] as int?),
-                );
-              },
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _FilterStrip extends StatelessWidget {
-  const _FilterStrip({
-    required this.categories,
-    required this.selectedCategoryId,
-    required this.showFavouritesOnly,
-    required this.onSelectAll,
-    required this.onSelectFavourites,
-    required this.onSelectCategory,
-  });
-
-  final List<dynamic> categories;
-  final int? selectedCategoryId;
-  final bool showFavouritesOnly;
-  final VoidCallback onSelectAll;
-  final VoidCallback onSelectFavourites;
-  final ValueChanged<int?> onSelectCategory;
-
-  @override
-  Widget build(BuildContext context) {
-    return ListView(
-      scrollDirection: Axis.horizontal,
-      children: [
-        _StripChip(
-          label: 'All',
-          selected: !showFavouritesOnly && selectedCategoryId == null,
-          onTap: onSelectAll,
-        ),
-        const SizedBox(width: 8),
-        _StripChip(
-          label: 'Favourites',
-          selected: showFavouritesOnly,
-          onTap: onSelectFavourites,
-        ),
-        const SizedBox(width: 8),
-        for (final category in categories) ...[
-          _StripChip(
-            label: (category['name'] ?? 'Untitled').toString(),
-            selected:
-                !showFavouritesOnly && selectedCategoryId == category['id'],
-            onTap: () => onSelectCategory(category['id'] as int?),
-          ),
-          const SizedBox(width: 8),
-        ],
-      ],
-    );
-  }
-}
-
-class _ProductGridPanel extends StatelessWidget {
-  const _ProductGridPanel({
-    required this.isLoading,
-    required this.products,
-    required this.searchTerm,
-    required this.onSearchChanged,
-    required this.onEditProduct,
-    required this.onToggleFavourite,
-  });
-
-  final bool isLoading;
-  final List<dynamic> products;
-  final String searchTerm;
-  final ValueChanged<String> onSearchChanged;
-  final ValueChanged<Map<String, dynamic>> onEditProduct;
-  final ValueChanged<int> onToggleFavourite;
-
-  @override
-  Widget build(BuildContext context) {
-    return SurfacePanel(
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final phone = constraints.maxWidth < 460;
-          final useList = phone && constraints.maxWidth < 380;
-          final columns = phone
-              ? (useList ? 1 : 2)
-              : math.max(
-                  1,
-                  (constraints.maxWidth / 228).floor(),
-                );
-          final cardExtent = columns == 1 && !useList
-              ? 166.0
-              : phone
-                  ? 210.0
-                  : 312.0;
-
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SizedBox(
-                width: constraints.maxWidth < 330 ? constraints.maxWidth : 300,
-                child: TextField(
-                  onChanged: onSearchChanged,
-                  decoration: InputDecoration(
-                    hintText: 'Search your catalogue',
-                    prefixIcon: const Icon(Icons.search_rounded),
-                    isDense: true,
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 10,
-                    ),
-                    suffixIcon: searchTerm.isEmpty
-                        ? null
-                        : const Icon(Icons.tune_rounded),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 18),
-              Expanded(
-                child: isLoading
-                    ? const Center(child: CircularProgressIndicator())
-                    : products.isEmpty
-                        ? const EmptyCanvas(
-                            icon: Icons.inventory_2_outlined,
-                            title: 'No matching products',
-                            detail: 'Try another category or search term.',
-                          )
-                        : useList
-                            ? ListView.separated(
-                                itemCount: products.length,
-                                separatorBuilder: (_, __) =>
-                                    const SizedBox(height: 10),
-                                itemBuilder: (_, index) => _ProductCard(
-                                  product: Map<String, dynamic>.from(
-                                      products[index] as Map),
-                                  compact: true,
-                                  onEditProduct: onEditProduct,
-                                  onToggleFavourite: onToggleFavourite,
-                                ),
-                              )
-                            : GridView.builder(
-                                itemCount: products.length,
-                                gridDelegate:
-                                    SliverGridDelegateWithFixedCrossAxisCount(
-                                  crossAxisCount: columns,
-                                  mainAxisSpacing: 14,
-                                  crossAxisSpacing: 14,
-                                  mainAxisExtent: cardExtent,
-                                ),
-                                itemBuilder: (_, index) => _ProductCard(
-                                  product: Map<String, dynamic>.from(
-                                      products[index] as Map),
-                                  compact: columns == 1,
-                                  dense: phone,
-                                  onEditProduct: onEditProduct,
-                                  onToggleFavourite: onToggleFavourite,
-                                ),
-                              ),
-              ),
-            ],
-          );
-        },
-      ),
-    );
-  }
-}
-
-class _ProductCard extends StatelessWidget {
-  const _ProductCard({
-    required this.product,
-    required this.compact,
-    this.dense = false,
-    required this.onEditProduct,
-    required this.onToggleFavourite,
-  });
-
-  final Map<String, dynamic> product;
-  final bool compact;
-  final bool dense;
-  final ValueChanged<Map<String, dynamic>> onEditProduct;
-  final ValueChanged<int> onToggleFavourite;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final favourite =
-        context.watch<AppProvider>().isFavourite(product['id'] as int);
-    final imageUrl = (product['imageUrl'] ?? '').toString();
-    final stock = quantityValue(product['stockQuantity']);
-
-    if (compact) {
-      return Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: () => onEditProduct(product),
-          borderRadius: BorderRadius.circular(24),
-          child: SurfacePanel(
-            padding: const EdgeInsets.all(10),
-            child: Row(
-              children: [
-                _ProductArtwork(imageUrl: imageUrl, compact: true),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              (product['name'] ?? '').toString(),
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: Theme.of(context).textTheme.titleSmall,
-                            ),
-                          ),
-                          IconButton(
-                            onPressed: () =>
-                                onToggleFavourite(product['id'] as int),
-                            icon: Icon(
-                              favourite
-                                  ? Icons.star_rounded
-                                  : Icons.star_border_rounded,
-                              color: scheme.tertiary,
-                            ),
-                          ),
-                        ],
-                      ),
-                      Text(
-                        (product['categoryName'] ?? 'Uncategorised').toString(),
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color: scheme.primary,
-                            ),
-                      ),
-                      // Mobile cards live in a ListView, whose children have
-                      // unbounded height. Use a fixed gap instead of Spacer so
-                      // the catalogue can render on Android as well as web.
-                      const SizedBox(height: 10),
-                      Text(
-                        '₹${product['sellingPrice']}',
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                      const SizedBox(height: 8),
-                      StatusPill(
-                        label:
-                            '${formatProductQuantity(stock, product)} in stock',
-                        color: stock <= 5 ? scheme.error : scheme.secondary,
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
-
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: () => onEditProduct(product),
-        borderRadius: BorderRadius.circular(24),
-        child: SurfacePanel(
-          padding: EdgeInsets.all(dense ? 10 : 12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Stack(
-                children: [
-                  _ProductArtwork(imageUrl: imageUrl, dense: dense),
-                  Positioned(
-                    top: dense ? 6 : 8,
-                    right: dense ? 6 : 8,
-                    child: IconButton(
-                      onPressed: () => onToggleFavourite(product['id'] as int),
-                      style: IconButton.styleFrom(
-                        backgroundColor: Theme.of(context).colorScheme.surface,
-                        minimumSize: Size.square(dense ? 34 : 40),
-                        padding: EdgeInsets.zero,
-                      ),
-                      icon: Icon(
-                        favourite
-                            ? Icons.star_rounded
-                            : Icons.star_border_rounded,
-                        color: scheme.tertiary,
-                        size: dense ? 18 : 22,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              SizedBox(height: dense ? 10 : 14),
-              Text(
-                (product['categoryName'] ?? 'Uncategorised').toString(),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      color: scheme.primary,
-                      letterSpacing: dense ? .7 : 1.1,
-                    ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                (product['name'] ?? '').toString(),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: dense
-                    ? Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
-                          color: scheme.onSurface,
-                        )
-                    : Theme.of(context).textTheme.titleMedium,
-              ),
-              const Spacer(),
-              Text(
-                '₹${product['sellingPrice']}',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: (dense
-                        ? Theme.of(context).textTheme.titleMedium
-                        : Theme.of(context).textTheme.headlineSmall)
-                    ?.copyWith(
-                  color: scheme.onSurface,
-                ),
-              ),
-              SizedBox(height: dense ? 6 : 10),
-              if (dense)
-                Text(
-                  '${formatProductQuantity(stock, product)} in stock',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: stock <= 5 ? scheme.error : scheme.secondary,
-                      ),
-                )
-              else
-                StatusPill(
-                  label: '${formatProductQuantity(stock, product)} in stock',
-                  color: stock <= 5 ? scheme.error : scheme.secondary,
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _ProductArtwork extends StatelessWidget {
-  const _ProductArtwork({
-    required this.imageUrl,
-    this.compact = false,
-    this.dense = false,
-  });
-
-  final String imageUrl;
-  final bool compact;
-  final bool dense;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Container(
-      width: compact ? 88 : double.infinity,
-      height: compact
-          ? 104
-          : dense
-              ? 88
-              : 126,
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerHighest.withValues(alpha: .26),
-        borderRadius: BorderRadius.circular(dense ? 18 : 24),
-      ),
-      child: imageUrl.isEmpty
-          ? Icon(
-              Icons.inventory_2_outlined,
-              color: scheme.onSurface.withValues(alpha: .34),
-              size: compact
-                  ? 32
-                  : dense
-                      ? 30
-                      : 42,
-            )
-          : Image.network(
-              imageUrl,
-              fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => Icon(
-                Icons.inventory_2_outlined,
-                color: scheme.onSurface.withValues(alpha: .34),
-                size: compact
-                    ? 32
-                    : dense
-                        ? 30
-                        : 42,
-              ),
-            ),
-    );
-  }
-}
-
-class _FilterTile extends StatelessWidget {
-  const _FilterTile({
-    required this.label,
-    required this.icon,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final IconData icon;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(22),
-        child: Ink(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-          decoration: BoxDecoration(
-            color: selected
-                ? scheme.primary.withValues(alpha: .14)
-                : scheme.surfaceContainerHighest.withValues(alpha: .22),
-            borderRadius: BorderRadius.circular(22),
-          ),
-          child: Row(
-            children: [
-              Icon(
-                icon,
-                color: selected
-                    ? scheme.primary
-                    : scheme.onSurface.withValues(alpha: .64),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  label,
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        color: selected ? scheme.primary : scheme.onSurface,
-                      ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _StripChip extends StatelessWidget {
-  const _StripChip({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Material(
-      color: selected ? scheme.primary.withValues(alpha: .14) : scheme.surface,
-      borderRadius: BorderRadius.circular(18),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(18),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(
-              color: selected ? scheme.primary : scheme.outlineVariant,
-            ),
-          ),
-          child: Center(
-            child: Text(
-              label,
-              style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                    color: selected ? scheme.primary : scheme.onSurface,
-                  ),
-            ),
-          ),
-        ),
-      ),
-    );
   }
 }
 
