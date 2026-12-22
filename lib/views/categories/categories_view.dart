@@ -82,10 +82,14 @@ class _CategoriesViewState extends State<CategoriesView> {
     super.dispose();
   }
 
-  Future<void> _fetchCategories() async {
+  Future<void> _fetchCategories({bool forceRefresh = false}) async {
     setState(() => _isLoading = true);
     try {
-      final res = await ApiService.get(ApiConfig.categories);
+      final res = await ApiService.getCached(
+        ApiConfig.categories,
+        ttl: const Duration(minutes: 5),
+        forceRefresh: forceRefresh,
+      );
       final items = res['success'] == true ? (res['data'] as List? ?? []) : [];
       if (!mounted) return;
       final hasCurrent = items.any((item) => item['id'] == _selectedCategoryId);
@@ -97,13 +101,15 @@ class _CategoriesViewState extends State<CategoriesView> {
         _isLoading = false;
         if (_selectedCategoryId == null) _products = [];
       });
-      if (_selectedCategoryId != null) await _fetchProducts(reset: true);
+      if (_selectedCategoryId != null) {
+        await _fetchProducts(reset: true, forceRefresh: forceRefresh);
+      }
     } catch (_) {
       if (mounted) setState(() => _isLoading = false);
     }
   }
 
-  Future<void> _fetchProducts({bool reset = false}) async {
+  Future<void> _fetchProducts({bool reset = false, bool forceRefresh = false}) async {
     if (_selectedCategoryId == null ||
         _isLoadingMore ||
         (!reset && (!_hasMoreProducts || _isLoadingProducts))) {
@@ -119,12 +125,12 @@ class _CategoriesViewState extends State<CategoriesView> {
       }
     });
     try {
-      final res = await ApiService.get(ApiConfig.products, queryParameters: {
+      final res = await ApiService.getCached(ApiConfig.products, queryParameters: {
         'categoryId': _selectedCategoryId.toString(),
         'pageNumber': nextPage.toString(),
         'pageSize': _pageSize.toString(),
         if (_search.isNotEmpty) 'searchTerm': _search,
-      });
+      }, ttl: const Duration(minutes: 3), forceRefresh: forceRefresh);
       if (!mounted) return;
       final data = res['data'] as Map<String, dynamic>? ?? {};
       final items = data['items'] as List? ?? [];
@@ -234,10 +240,19 @@ class _CategoriesViewState extends State<CategoriesView> {
           children: [
             Align(
               alignment: Alignment.centerRight,
-              child: FilledButton.icon(
-                onPressed: _openCategoryEditor,
-                icon: const Icon(Icons.add_rounded, size: 18),
-                label: const Text('Add category'),
+              child: Wrap(
+                children: [
+                  IconButton(
+                    onPressed: () => _fetchCategories(forceRefresh: true),
+                    tooltip: 'Refresh categories',
+                    icon: const Icon(Icons.refresh_rounded),
+                  ),
+                  FilledButton.icon(
+                    onPressed: _openCategoryEditor,
+                    icon: const Icon(Icons.add_rounded, size: 18),
+                    label: const Text('Add category'),
+                  ),
+                ],
               ),
             ),
             const SizedBox(height: 20),
@@ -264,7 +279,7 @@ class _CategoriesViewState extends State<CategoriesView> {
               spacing: 4,
               children: [
                 IconButton(
-                  onPressed: _fetchCategories,
+                  onPressed: () => _fetchCategories(forceRefresh: true),
                   tooltip: 'Refresh categories',
                   icon: const Icon(Icons.refresh_rounded),
                 ),

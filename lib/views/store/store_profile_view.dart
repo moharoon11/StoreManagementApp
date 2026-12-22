@@ -62,10 +62,14 @@ class _StoreProfileViewState extends State<StoreProfileView> {
     super.dispose();
   }
 
-  Future<void> _loadProfile() async {
+  Future<void> _loadProfile({bool forceRefresh = false}) async {
     setState(() => _isLoading = true);
     try {
-      final res = await ApiService.get(ApiConfig.storeProfile);
+      final res = await ApiService.getCached(
+        ApiConfig.storeProfile,
+        ttl: const Duration(minutes: 10),
+        forceRefresh: forceRefresh,
+      );
       if (res['success'] == true && res['data'] != null) {
         final data = res['data'];
         _storeNameController.text = data['storeName'] ?? '';
@@ -222,6 +226,11 @@ class _StoreProfileViewState extends State<StoreProfileView> {
           eyebrow: 'Business',
           title: 'Business profile',
           description: 'Your store, contact, and registration details in one place.',
+          action: IconButton(
+            onPressed: _isLoading ? null : () => _loadProfile(forceRefresh: true),
+            tooltip: 'Refresh store profile',
+            icon: const Icon(Icons.refresh_rounded),
+          ),
         ),
         const SizedBox(height: 16),
         _BusinessProfileHero(

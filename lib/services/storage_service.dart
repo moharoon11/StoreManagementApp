@@ -19,6 +19,7 @@ class StorageService {
   static const String _keyCategoryLayout = 'category_layout';
   static const String _keyDeviceId = 'device_id';
   static const String _keyInvoiceDiscounts = 'invoice_discounts';
+  static const String _keyApiCache = 'api_cache';
 
   static Future<void> saveAuthData(
       {required String token,
@@ -266,6 +267,73 @@ class StorageService {
       };
     } catch (_) {
       return const {};
+    }
+  }
+
+  static String _cacheKey(String endpoint, Map<String, String>? query) {
+    final queryText = query == null || query.isEmpty
+        ? ''
+        : (query.keys.toList()..sort())
+            .map((key) => '$key=${query[key]}')
+            .join('&');
+    return '$endpoint?$queryText';
+  }
+
+  static Future<dynamic> getApiCache(
+    String endpoint,
+    Map<String, String>? query,
+  ) async {
+    final prefs = await SharedPreferences.getInstance();
+    final userId = await getUserId();
+    final raw = prefs.getString('${_keyApiCache}_${userId ?? 'guest'}');
+    if (raw == null) return null;
+    try {
+      final all = Map<String, dynamic>.from(jsonDecode(raw) as Map);
+      final entry = all[_cacheKey(endpoint, query)];
+      return entry is Map && entry['data'] != null
+          ? {'savedAt': entry['savedAt'], 'data': entry['data']}
+          : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<void> saveApiCache(
+    String endpoint,
+    Map<String, String>? query,
+    dynamic data,
+  ) async {
+    if (data == null) return;
+    final prefs = await SharedPreferences.getInstance();
+    final userId = await getUserId();
+    final key = '${_keyApiCache}_${userId ?? 'guest'}';
+    final raw = prefs.getString(key);
+    final all = raw == null
+        ? <String, dynamic>{}
+        : Map<String, dynamic>.from(jsonDecode(raw) as Map);
+    all[_cacheKey(endpoint, query)] = {
+      'savedAt': DateTime.now().millisecondsSinceEpoch,
+      'data': data,
+    };
+    await prefs.setString(key, jsonEncode(all));
+  }
+
+  static Future<void> invalidateApiCache([String? endpointPrefix]) async {
+    final prefs = await SharedPreferences.getInstance();
+    final userId = await getUserId();
+    final key = '${_keyApiCache}_${userId ?? 'guest'}';
+    final raw = prefs.getString(key);
+    if (raw == null) return;
+    if (endpointPrefix == null) {
+      await prefs.remove(key);
+      return;
+    }
+    try {
+      final all = Map<String, dynamic>.from(jsonDecode(raw) as Map);
+      all.removeWhere((cacheKey, _) => cacheKey.startsWith(endpointPrefix));
+      await prefs.setString(key, jsonEncode(all));
+    } catch (_) {
+      await prefs.remove(key);
     }
   }
 

@@ -14,8 +14,9 @@ abstract final class CatalogueService {
     String searchTerm = '',
     int page = 1,
     int pageSize = defaultPageSize,
+    bool forceRefresh = false,
   }) async {
-    final response = await ApiService.get(
+    final response = await ApiService.getCached(
       ApiConfig.products,
       queryParameters: {
         // These names match the deployed ASP.NET API contract exactly.
@@ -24,6 +25,8 @@ abstract final class CatalogueService {
         if (categoryId != null) 'CategoryId': '$categoryId',
         if (searchTerm.trim().isNotEmpty) 'SearchTerm': searchTerm.trim(),
       },
+      ttl: const Duration(minutes: 3),
+      forceRefresh: forceRefresh,
     );
     return uniqueProducts(extractProducts(response));
   }
@@ -35,6 +38,7 @@ abstract final class CatalogueService {
     Iterable<dynamic> categories, {
     String searchTerm = '',
     int pageSize = defaultPageSize,
+    bool forceRefresh = false,
   }) async {
     final products = <Map<String, dynamic>>[];
     // Send these one at a time. The hosted API can reject simultaneous
@@ -49,6 +53,7 @@ abstract final class CatalogueService {
           categoryId: id,
           searchTerm: searchTerm,
           pageSize: pageSize,
+          forceRefresh: forceRefresh,
         ));
       } catch (_) {
         // A broken category must not hide products from the other categories.
