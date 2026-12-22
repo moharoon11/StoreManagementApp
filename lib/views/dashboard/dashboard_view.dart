@@ -27,14 +27,18 @@ class _DashboardViewState extends State<DashboardView> {
     _loadDashboard();
   }
 
-  Future<void> _loadDashboard() async {
+  Future<void> _loadDashboard({bool forceRefresh = false}) async {
     setState(() {
       _isLoading = true;
       _error = null;
     });
 
     try {
-      final res = await ApiService.get(ApiConfig.dashboard);
+      final res = await ApiService.getCached(
+        ApiConfig.dashboard,
+        ttl: const Duration(seconds: 45),
+        forceRefresh: forceRefresh,
+      );
       if (!mounted) return;
       if (res['success'] == true) {
         setState(() {
@@ -121,6 +125,13 @@ class _DashboardViewState extends State<DashboardView> {
                       icon: const Icon(Icons.receipt_long_rounded, size: 18),
                       label: const Text('New manual bill'),
                     ),
+                    IconButton(
+                      onPressed: _isLoading
+                          ? null
+                          : () => _loadDashboard(forceRefresh: true),
+                      tooltip: 'Refresh dashboard',
+                      icon: const Icon(Icons.refresh_rounded),
+                    ),
                     OutlinedButton.icon(
                       onPressed: () => provider.setNavIndex(1),
                       icon: const Icon(Icons.bolt_rounded, size: 18),
@@ -132,6 +143,16 @@ class _DashboardViewState extends State<DashboardView> {
               const SizedBox(height: 20),
             ],
             if (compact) ...[
+              Align(
+                alignment: Alignment.centerRight,
+                child: IconButton(
+                  onPressed: _isLoading
+                      ? null
+                      : () => _loadDashboard(forceRefresh: true),
+                  tooltip: 'Refresh dashboard',
+                  icon: const Icon(Icons.refresh_rounded),
+                ),
+              ),
               _MobileSalesPulse(
                 sales: todaySales,
                 invoices: todayInvoices,

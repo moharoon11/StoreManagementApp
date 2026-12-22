@@ -36,35 +36,41 @@ class _ProductsViewState extends State<ProductsView> {
     _loadInitialData();
   }
 
-  Future<void> _loadInitialData() async {
+  Future<void> _loadInitialData({bool forceRefresh = false}) async {
     setState(() => _isLoading = true);
-    await _fetchCategories();
-    await _fetchProducts();
+    await _fetchCategories(forceRefresh: forceRefresh);
+    await _fetchProducts(forceRefresh: forceRefresh);
   }
 
-  Future<void> _fetchCategories() async {
+  Future<void> _fetchCategories({bool forceRefresh = false}) async {
     try {
-      final res = await ApiService.get(ApiConfig.categories);
+      final res = await ApiService.getCached(
+        ApiConfig.categories,
+        ttl: const Duration(minutes: 5),
+        forceRefresh: forceRefresh,
+      );
       if (res['success'] == true) {
         _categories = res['data'] ?? [];
       }
     } catch (_) {}
   }
 
-  Future<void> _fetchProducts() async {
+  Future<void> _fetchProducts({bool forceRefresh = false}) async {
     try {
       if (_selectedCategoryId == null && _categories.isNotEmpty) {
         final categoryItems = await CatalogueService.fetchAcrossCategories(
           _categories,
           searchTerm: _searchTerm,
+          forceRefresh: forceRefresh,
         );
         // Do not allow the unstable root endpoint to discard category results.
         // Categories proves these product pages are available to the user.
         var items = categoryItems;
         if (items.isEmpty) {
           try {
-            items = await CatalogueService.fetchProducts(
+              items = await CatalogueService.fetchProducts(
               searchTerm: _searchTerm,
+                forceRefresh: forceRefresh,
             );
           } catch (_) {}
         }
@@ -79,6 +85,7 @@ class _ProductsViewState extends State<ProductsView> {
       final items = await CatalogueService.fetchProducts(
         categoryId: _selectedCategoryId,
         searchTerm: _searchTerm,
+        forceRefresh: forceRefresh,
       );
       if (mounted) {
         setState(() {
@@ -500,7 +507,7 @@ class _ProductsViewState extends State<ProductsView> {
               Text('Products', style: Theme.of(context).textTheme.titleLarge),
               const Spacer(),
               IconButton(
-                onPressed: _loadInitialData,
+                onPressed: () => _loadInitialData(forceRefresh: true),
                 icon: const Icon(Icons.refresh_rounded),
                 tooltip: 'Refresh products',
               ),

@@ -113,6 +113,35 @@ class ApiService {
     return _processResponse(response);
   }
 
+  /// Reads a per-user cache for read-only screens. Fresh entries avoid the
+  /// request completely; expired entries refresh from the API. If the device
+  /// is offline, the last successful response is returned instead.
+  static Future<dynamic> getCached(
+    String endpoint, {
+    Map<String, String>? queryParameters,
+    Duration ttl = const Duration(minutes: 2),
+    bool forceRefresh = false,
+  }) async {
+    final cached = await StorageService.getApiCache(endpoint, queryParameters);
+    final savedAt = cached?['savedAt'] is num
+        ? DateTime.fromMillisecondsSinceEpoch(
+            (cached!['savedAt'] as num).toInt(),
+          )
+        : null;
+    final isFresh = savedAt != null &&
+        DateTime.now().difference(savedAt) <= ttl;
+    if (!forceRefresh && isFresh) return cached['data'];
+
+    try {
+      final response = await get(endpoint, queryParameters: queryParameters);
+      await StorageService.saveApiCache(endpoint, queryParameters, response);
+      return response;
+    } catch (_) {
+      if (cached != null) return cached['data'];
+      rethrow;
+    }
+  }
+
   /// Downloads a non-JSON response while applying the same authentication
   /// headers as the rest of the API calls.
   static Future<Uint8List> getBytes(String endpoint) async {
@@ -142,7 +171,9 @@ class ApiService {
       ),
       retryOnUnauthorized: includeAuthorization,
     );
-    return _processResponse(response);
+    final result = _processResponse(response);
+    await _invalidateAfterMutation(endpoint);
+    return result;
   }
 
   static Future<dynamic> put(String endpoint, dynamic data) async {
@@ -152,7 +183,9 @@ class ApiService {
           headers: await _getHeaders(),
           body: jsonEncode(data),
         ));
-    return _processResponse(response);
+    final result = _processResponse(response);
+    await _invalidateAfterMutation(endpoint);
+    return result;
   }
 
   static Future<dynamic> patch(String endpoint, dynamic data) async {
@@ -162,7 +195,9 @@ class ApiService {
           headers: await _getHeaders(),
           body: jsonEncode(data),
         ));
-    return _processResponse(response);
+    final result = _processResponse(response);
+    await _invalidateAfterMutation(endpoint);
+    return result;
   }
 
   static Future<dynamic> delete(String endpoint) async {
@@ -171,7 +206,25 @@ class ApiService {
           uri,
           headers: await _getHeaders(),
         ));
-    return _processResponse(response);
+    final result = _processResponse(response);
+    await _invalidateAfterMutation(endpoint);
+    return result;
+  }
+
+  static Future<void> _invalidateAfterMutation(String endpoint) async {
+    if (endpoint.startsWith(ApiConfig.products) ||
+        endpoint.startsWith(ApiConfig.categories)) {
+      await StorageService.invalidateApiCache(ApiConfig.products);
+      await StorageService.invalidateApiCache(ApiConfig.categories);
+      await StorageService.invalidateApiCache(ApiConfig.dashboard);
+    } else if (endpoint.startsWith(ApiConfig.storeProfile)) {
+      await StorageService.invalidateApiCache(ApiConfig.storeProfile);
+    } else if (endpoint.startsWith(ApiConfig.invoices) ||
+        endpoint.contains('checkout')) {
+      await StorageService.invalidateApiCache(ApiConfig.invoices);
+      await StorageService.invalidateApiCache(ApiConfig.dashboard);
+      await StorageService.invalidateApiCache(ApiConfig.products);
+    }
   }
 
   static Future<String?> uploadImage(XFile imageFile) async {

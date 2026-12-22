@@ -15,7 +15,10 @@ class InvoicePdfService {
   /// Gets invoice data as JSON and renders the PDF on the device. This keeps
   /// download, share and print independent of the server's PDF runtime.
   static Future<Uint8List> fetch(int invoiceId) async {
-    final response = await ApiService.get('/invoices/$invoiceId');
+    final response = await ApiService.getCached(
+      '/invoices/$invoiceId',
+      ttl: const Duration(minutes: 2),
+    );
     if (response is! Map ||
         response['success'] != true ||
         response['data'] is! Map) {

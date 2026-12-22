@@ -52,17 +52,21 @@ class _PosCheckoutViewState extends State<PosCheckoutView> {
     super.dispose();
   }
 
-  Future<void> _loadCatalogue() async {
+  Future<void> _loadCatalogue({bool forceRefresh = false}) async {
     // Load categories first: the reliable all-products fallback below needs
     // their ids. Running these in parallel caused Sell to issue an empty
     // unfiltered request before categories arrived.
-    await _fetchCategories();
-    await _fetchAvailableProducts(reset: true);
+    await _fetchCategories(forceRefresh: forceRefresh);
+    await _fetchAvailableProducts(reset: true, forceRefresh: forceRefresh);
   }
 
-  Future<void> _fetchCategories() async {
+  Future<void> _fetchCategories({bool forceRefresh = false}) async {
     try {
-      final res = await ApiService.get(ApiConfig.categories);
+      final res = await ApiService.getCached(
+        ApiConfig.categories,
+        ttl: const Duration(minutes: 5),
+        forceRefresh: forceRefresh,
+      );
       if (res['success'] == true && mounted) {
         setState(() => _categories = res['data'] ?? []);
       }
@@ -78,7 +82,7 @@ class _PosCheckoutViewState extends State<PosCheckoutView> {
     }
   }
 
-  Future<void> _fetchAvailableProducts({bool reset = false}) async {
+  Future<void> _fetchAvailableProducts({bool reset = false, bool forceRefresh = false}) async {
     if (_isLoadingMore || (!reset && (!_hasMore || _isLoading))) return;
     final nextPage = reset ? 1 : _currentPage + 1;
     setState(() {
@@ -102,12 +106,14 @@ class _PosCheckoutViewState extends State<PosCheckoutView> {
           _categories,
           searchTerm: _searchTerm,
           pageSize: _pageSize,
+          forceRefresh: forceRefresh,
         );
         if (items.isEmpty) {
           try {
             items = await CatalogueService.fetchProducts(
               searchTerm: _searchTerm,
               pageSize: _pageSize,
+              forceRefresh: forceRefresh,
             );
           } catch (_) {}
         }
@@ -117,6 +123,7 @@ class _PosCheckoutViewState extends State<PosCheckoutView> {
           searchTerm: _searchTerm,
           page: nextPage,
           pageSize: _pageSize,
+          forceRefresh: forceRefresh,
         );
       }
       if (mounted) {
@@ -160,6 +167,16 @@ class _PosCheckoutViewState extends State<PosCheckoutView> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              IconButton(
+                onPressed: _isLoading ? null : () => _loadCatalogue(forceRefresh: true),
+                tooltip: 'Refresh products and categories',
+                icon: const Icon(Icons.refresh_rounded),
+              ),
+            ],
+          ),
           Expanded(
             child: LayoutBuilder(
               builder: (context, constraints) {

@@ -56,9 +56,12 @@ class _InvoiceHistoryViewState extends State<InvoiceHistoryView> {
     super.dispose();
   }
 
-  Future<void> _loadData() async {
+  Future<void> _loadData({bool forceRefresh = false}) async {
     setState(() => _isLoading = true);
-    await Future.wait([_fetchInvoices(), _fetchSummary()]);
+    await Future.wait([
+      _fetchInvoices(forceRefresh: forceRefresh),
+      _fetchSummary(forceRefresh: forceRefresh),
+    ]);
     final localDiscountTotal = _invoices.whereType<Map>().fold<double>(
           0,
           (total, row) => total + _asAmount(row['discountAmount']),
@@ -73,9 +76,9 @@ class _InvoiceHistoryViewState extends State<InvoiceHistoryView> {
     if (mounted) setState(() => _isLoading = false);
   }
 
-  Future<void> _fetchInvoices() async {
+  Future<void> _fetchInvoices({bool forceRefresh = false}) async {
     try {
-      final res = await ApiService.get(
+      final res = await ApiService.getCached(
         ApiConfig.invoices,
         queryParameters: {
           'PageSize': '100',
@@ -89,6 +92,8 @@ class _InvoiceHistoryViewState extends State<InvoiceHistoryView> {
             59,
           ).toIso8601String(),
         },
+        ttl: const Duration(minutes: 2),
+        forceRefresh: forceRefresh,
       );
       if (!mounted) return;
 
@@ -136,9 +141,9 @@ class _InvoiceHistoryViewState extends State<InvoiceHistoryView> {
       ? value.toDouble()
       : double.tryParse(value?.toString() ?? '') ?? 0;
 
-  Future<void> _fetchSummary() async {
+  Future<void> _fetchSummary({bool forceRefresh = false}) async {
     try {
-      final res = await ApiService.get(
+      final res = await ApiService.getCached(
         '${ApiConfig.invoices}/summary',
         queryParameters: {
           'FromDate': _fromDate.toIso8601String(),
@@ -151,6 +156,8 @@ class _InvoiceHistoryViewState extends State<InvoiceHistoryView> {
             59,
           ).toIso8601String(),
         },
+        ttl: const Duration(minutes: 2),
+        forceRefresh: forceRefresh,
       );
       if (res['success'] == true && mounted) {
         _summary = res['data'] ?? _summary;
@@ -323,7 +330,9 @@ class _InvoiceHistoryViewState extends State<InvoiceHistoryView> {
               ),
             ),
             IconButton(
-              onPressed: _isLoading ? null : _loadData,
+              onPressed: _isLoading
+                  ? null
+                  : () => _loadData(forceRefresh: true),
               icon: const Icon(Icons.refresh_rounded),
               tooltip: 'Refresh invoices',
             ),
