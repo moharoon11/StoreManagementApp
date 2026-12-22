@@ -136,16 +136,18 @@ class WorkspacePage extends StatelessWidget {
     required this.child,
     this.padding,
     this.scroll = true,
+    this.fullWidth = false,
   });
 
   final Widget child;
   final EdgeInsets? padding;
   final bool scroll;
+  final bool fullWidth;
 
   @override
   Widget build(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;
-    final maxWidth = width < Ui.phoneMax
+    final maxWidth = fullWidth ? double.infinity : width < Ui.phoneMax
         ? 392.0
         : width < 560
             ? 428.0

@@ -4,14 +4,18 @@ import 'api_service.dart';
 /// One tolerant reader for the catalogue endpoints.
 ///
 /// The hosted API has returned both a list and several paged response shapes
-/// over time. Keeping that compatibility in one place prevents Sell and
-/// Products from disagreeing about which products exist.
+/// over time. Keeping that compatibility in one place prevents Sell, Products,
+/// and Categories from disagreeing about which products exist.
 abstract final class CatalogueService {
   static const defaultPageSize = 30;
 
   static Future<List<Map<String, dynamic>>> fetchProducts({
     int? categoryId,
     String searchTerm = '',
+    double? minPrice,
+    double? maxPrice,
+    bool isFavourite = false,
+    bool sortByMostSold = false,
     int page = 1,
     int pageSize = defaultPageSize,
     bool forceRefresh = false,
@@ -19,11 +23,15 @@ abstract final class CatalogueService {
     final response = await ApiService.getCached(
       ApiConfig.products,
       queryParameters: {
-        // These names match the deployed ASP.NET API contract exactly.
+        // These names match the deployed ASP.NET ProductFilterDto contract exactly.
         'PageNumber': '$page',
         'PageSize': '$pageSize',
         if (categoryId != null) 'CategoryId': '$categoryId',
         if (searchTerm.trim().isNotEmpty) 'SearchTerm': searchTerm.trim(),
+        if (minPrice != null) 'MinPrice': _formatParamNumber(minPrice),
+        if (maxPrice != null) 'MaxPrice': _formatParamNumber(maxPrice),
+        if (isFavourite) 'IsFavourite': 'true',
+        if (sortByMostSold) 'SortByMostSold': 'true',
       },
       ttl: const Duration(minutes: 3),
       forceRefresh: forceRefresh,
@@ -37,6 +45,10 @@ abstract final class CatalogueService {
   static Future<List<Map<String, dynamic>>> fetchAcrossCategories(
     Iterable<dynamic> categories, {
     String searchTerm = '',
+    double? minPrice,
+    double? maxPrice,
+    bool isFavourite = false,
+    bool sortByMostSold = false,
     int pageSize = defaultPageSize,
     bool forceRefresh = false,
   }) async {
@@ -52,6 +64,10 @@ abstract final class CatalogueService {
         products.addAll(await fetchProducts(
           categoryId: id,
           searchTerm: searchTerm,
+          minPrice: minPrice,
+          maxPrice: maxPrice,
+          isFavourite: isFavourite,
+          sortByMostSold: sortByMostSold,
           pageSize: pageSize,
           forceRefresh: forceRefresh,
         ));
@@ -59,7 +75,19 @@ abstract final class CatalogueService {
         // A broken category must not hide products from the other categories.
       }
     }
-    return uniqueProducts(products);
+    final unique = uniqueProducts(products);
+    if (sortByMostSold) {
+      unique.sort((a, b) {
+        final soldA = (a['soldsCount'] as num?)?.toDouble() ?? 0;
+        final soldB = (b['soldsCount'] as num?)?.toDouble() ?? 0;
+        final cmp = soldB.compareTo(soldA);
+        if (cmp != 0) return cmp;
+        return (a['name'] ?? '')
+            .toString()
+            .compareTo((b['name'] ?? '').toString());
+      });
+    }
+    return unique;
   }
 
   static List<Map<String, dynamic>> extractProducts(dynamic response) {
@@ -98,4 +126,7 @@ abstract final class CatalogueService {
     if (id != null) return 'id:$id';
     return 'fallback:${product['name']}:${product['categoryId']}';
   }
+
+  static String _formatParamNumber(double value) =>
+      value == value.roundToDouble() ? value.toInt().toString() : '$value';
 }

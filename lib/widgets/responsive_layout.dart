@@ -119,6 +119,9 @@ class ResponsiveLayout extends StatelessWidget {
     final provider = context.watch<AppProvider>();
     final compact = MediaQuery.sizeOf(context).width < Ui.compactMax;
     final isFullScreenReport = compact && provider.selectedNavIndex == 4;
+    final isFullWidthCatalogue = provider.selectedNavIndex == 1 ||
+        provider.selectedNavIndex == 2 ||
+        provider.selectedNavIndex == 3;
     final active = _navItems[provider.selectedNavIndex];
     // Screens are recreated only when opened. This keeps every catalogue,
     // report, and stock view current without asking the user to refresh.
@@ -128,29 +131,35 @@ class ResponsiveLayout extends StatelessWidget {
     );
 
     return Scaffold(
-      backgroundColor: Colors.transparent,
+      backgroundColor: isFullWidthCatalogue ? Colors.white : Colors.transparent,
       body: isFullScreenReport
           ? const InvoiceHistoryView(fullScreen: true)
-          : WorkspaceBackdrop(
-              child: SafeArea(
-                child: compact
-                    ? _CompactWorkspace(
-                        active: active,
-                        child: content,
-                        onOpenCart: () => openCart(context),
-                        onOpenBusiness: () => provider.setNavIndex(9),
-                      )
-                    : _DesktopWorkspace(
-                        active: active,
-                        selectedIndex: provider.selectedNavIndex,
-                        onSelect: provider.setNavIndex,
-                        child: content,
-                        onQuickSale: () => provider.setNavIndex(1),
-                        onOpenCart: () => openCart(context),
-                        onOpenBusiness: () => provider.setNavIndex(9),
-                      ),
-              ),
-            ),
+          : isFullWidthCatalogue && compact
+              ? SafeArea(
+                  bottom: false,
+                  child: content,
+                )
+              : WorkspaceBackdrop(
+                  child: SafeArea(
+                    child: compact
+                        ? _CompactWorkspace(
+                            active: active,
+                            child: content,
+                            onOpenCart: () => openCart(context),
+                            onOpenBusiness: () => provider.setNavIndex(9),
+                          )
+                        : _DesktopWorkspace(
+                            active: active,
+                            selectedIndex: provider.selectedNavIndex,
+                            onSelect: provider.setNavIndex,
+                            fullWidthContent: isFullWidthCatalogue,
+                            child: content,
+                            onQuickSale: () => provider.setNavIndex(1),
+                            onOpenCart: () => openCart(context),
+                            onOpenBusiness: () => provider.setNavIndex(9),
+                          ),
+                  ),
+                ),
       bottomNavigationBar: compact && !isFullScreenReport
           ? _BottomWorkspaceBar(
               selectedIndex: _bottomIndex(provider.selectedNavIndex),
@@ -454,6 +463,7 @@ class _DesktopWorkspace extends StatelessWidget {
     required this.onQuickSale,
     required this.onOpenCart,
     required this.onOpenBusiness,
+    this.fullWidthContent = false,
   });
 
   final _Destination active;
@@ -463,9 +473,30 @@ class _DesktopWorkspace extends StatelessWidget {
   final VoidCallback onQuickSale;
   final VoidCallback onOpenCart;
   final VoidCallback onOpenBusiness;
+  final bool fullWidthContent;
 
   @override
   Widget build(BuildContext context) {
+    if (fullWidthContent) {
+      return Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+            child: _WorkspaceCommandBar(
+              active: active,
+              selectedIndex: selectedIndex,
+              onSelect: onSelect,
+              onQuickSale: onQuickSale,
+              onOpenCart: onOpenCart,
+              onOpenBusiness: onOpenBusiness,
+            ),
+          ),
+          const Divider(height: 1, thickness: 1, color: Color(0xFFECEEF2)),
+          Expanded(child: child),
+        ],
+      );
+    }
+
     return Padding(
       padding: const EdgeInsets.fromLTRB(18, 18, 18, 18),
       child: Column(
