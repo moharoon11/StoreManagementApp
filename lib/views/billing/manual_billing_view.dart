@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
+import '../../utils/quantity_utils.dart';
 import 'checkout_screen.dart';
 
 class ManualBillingItemModel {
@@ -9,10 +11,18 @@ class ManualBillingItemModel {
   final FocusNode nameFocusNode = FocusNode();
   final FocusNode rateFocusNode = FocusNode();
   final FocusNode qtyFocusNode = FocusNode();
+  String unit = 'Piece';
 
   double get rate => double.tryParse(rateController.text) ?? 0;
   int get quantity => int.tryParse(qtyController.text) ?? 0;
   double get total => rate * quantity;
+
+  String formattedProductName() {
+    final name = nameController.text.trim();
+    if (unit == 'Piece') return name;
+    if (name.isEmpty) return unit;
+    return '$name ($unit)';
+  }
 
   void dispose() {
     nameController.dispose();
@@ -24,8 +34,7 @@ class ManualBillingItemModel {
   }
 }
 
-/// Direct-entry billing, deliberately kept close to a familiar invoice grid.
-/// Payment and checkout remain on the existing flow.
+/// Direct-entry billing with product name, rate, quantity, and unit selection.
 class ManualBillingView extends StatefulWidget {
   const ManualBillingView({super.key});
 
@@ -51,7 +60,7 @@ class _ManualBillingViewState extends State<ManualBillingView> {
     // Wait until Flutter has inserted the new row before moving the keyboard
     // focus, otherwise typing can continue in the previous item by mistake.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) item.rateFocusNode.requestFocus();
+      if (mounted) item.nameFocusNode.requestFocus();
     });
   }
 
@@ -71,9 +80,10 @@ class _ManualBillingViewState extends State<ManualBillingView> {
       for (final item in _items)
         if (item.rate > 0 && item.quantity > 0)
           {
-            'productName': item.nameController.text.trim(),
+            'productName': item.formattedProductName(),
             'rate': item.rate,
             'quantity': item.quantity,
+            'unit': item.unit,
           },
     ];
 
@@ -110,30 +120,34 @@ class _ManualBillingViewState extends State<ManualBillingView> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final screenWidth = MediaQuery.sizeOf(context).width;
-    final compact = screenWidth < 600;
-    final horizontalPadding = screenWidth < 360 ? 16.0 : 20.0;
+    final compact = screenWidth < 680;
+    final horizontalPadding = screenWidth < 360 ? 14.0 : 18.0;
+
     return Scaffold(
-      appBar: AppBar(centerTitle: true, title: const Text('Normal bill')),
+      appBar: AppBar(title: const Text('Manual bill')),
       body: Column(
         children: [
-          if (compact) ...[
-            const _ManualBillCompactHeader(),
-            Divider(color: scheme.outlineVariant, height: 1),
-          ],
           if (!compact) ...[
-            const Padding(
-              padding: EdgeInsets.fromLTRB(20, 12, 20, 14),
+            Container(
+              color: scheme.surface,
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
               child: Row(
                 children: [
-                  SizedBox(width: 36, child: Text('#')),
-                  SizedBox(width: 12),
-                  Expanded(flex: 5, child: Text('Product name')),
-                  SizedBox(width: 12),
-                  Expanded(flex: 4, child: Text('Rate (₹)')),
-                  SizedBox(width: 12),
-                  Expanded(flex: 3, child: Text('Qty')),
-                  SizedBox(width: 12),
-                  Expanded(flex: 3, child: Text('Total')),
+                  const SizedBox(width: 32, child: Text('#')),
+                  const SizedBox(width: 10),
+                  const Expanded(flex: 4, child: Text('Product name')),
+                  const SizedBox(width: 10),
+                  const Expanded(flex: 2, child: Text('Rate (₹)')),
+                  const SizedBox(width: 10),
+                  const Expanded(flex: 2, child: Text('Qty')),
+                  const SizedBox(width: 10),
+                  const Expanded(flex: 2, child: Text('Unit')),
+                  const SizedBox(width: 10),
+                  const Expanded(
+                    flex: 2,
+                    child: Text('Total', textAlign: TextAlign.right),
+                  ),
+                  const SizedBox(width: 34),
                 ],
               ),
             ),
@@ -141,7 +155,12 @@ class _ManualBillingViewState extends State<ManualBillingView> {
           ],
           Expanded(
             child: ListView(
-              padding: const EdgeInsets.only(bottom: 8),
+              padding: EdgeInsets.fromLTRB(
+                compact ? 12 : 0,
+                compact ? 12 : 0,
+                compact ? 12 : 0,
+                16,
+              ),
               children: [
                 for (var index = 0; index < _items.length; index++) ...[
                   _ManualBillLine(
@@ -152,15 +171,20 @@ class _ManualBillingViewState extends State<ManualBillingView> {
                     onChanged: () => setState(() {}),
                     onDelete: () => _removeItem(index),
                   ),
-                  Divider(color: scheme.outlineVariant, height: 1),
+                  if (!compact)
+                    Divider(color: scheme.outlineVariant, height: 1)
+                  else
+                    const SizedBox(height: 10),
                 ],
-                TextButton.icon(
-                  onPressed: _addItem,
-                  icon: const Icon(Icons.add_rounded),
-                  label: const Text('Add item'),
-                  style: TextButton.styleFrom(
-                    foregroundColor: scheme.secondary,
-                    padding: EdgeInsets.symmetric(vertical: compact ? 10 : 18),
+                const SizedBox(height: 4),
+                Center(
+                  child: OutlinedButton.icon(
+                    onPressed: _addItem,
+                    icon: Icon(Icons.add_rounded, color: scheme.primary),
+                    label: Text(
+                      'Add item',
+                      style: TextStyle(color: scheme.primary),
+                    ),
                   ),
                 ),
               ],
@@ -173,9 +197,9 @@ class _ManualBillingViewState extends State<ManualBillingView> {
         child: Container(
           padding: EdgeInsets.fromLTRB(
             horizontalPadding,
-            14,
+            12,
             horizontalPadding,
-            16,
+            14,
           ),
           decoration: BoxDecoration(
             color: scheme.surface,
@@ -190,7 +214,7 @@ class _ManualBillingViewState extends State<ManualBillingView> {
                   children: [
                     Text(
                       'Grand total',
-                      style: Theme.of(context).textTheme.bodyMedium,
+                      style: Theme.of(context).textTheme.bodySmall,
                     ),
                     const SizedBox(height: 2),
                     FittedBox(
@@ -199,30 +223,26 @@ class _ManualBillingViewState extends State<ManualBillingView> {
                       child: Text(
                         '₹${_grandTotal.toStringAsFixed(2)}',
                         maxLines: 1,
-                        style:
-                            Theme.of(context).textTheme.headlineSmall?.copyWith(
-                                  fontSize: screenWidth < 360 ? 20 : null,
-                                ),
+                        style: Theme.of(context).textTheme.headlineSmall,
                       ),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 12),
               SizedBox(
-                width: screenWidth < 360
-                    ? 128
-                    : screenWidth < 600
-                        ? 148
-                        : 168,
-                height: 52,
+                width: screenWidth < 360 ? 132 : 160,
+                height: 48,
                 child: FilledButton(
                   onPressed: _isOpeningCheckout ? null : _beginCheckout,
                   child: _isOpeningCheckout
-                      ? const SizedBox(
+                      ? SizedBox(
                           width: 18,
                           height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: scheme.onPrimary,
+                          ),
                         )
                       : const Text('Checkout'),
                 ),
@@ -230,32 +250,6 @@ class _ManualBillingViewState extends State<ManualBillingView> {
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _ManualBillCompactHeader extends StatelessWidget {
-  const _ManualBillCompactHeader();
-
-  @override
-  Widget build(BuildContext context) {
-    final labelStyle = Theme.of(context).textTheme.labelSmall;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
-      child: Row(
-        children: [
-          SizedBox(width: 16, child: Text('#', style: labelStyle)),
-          const SizedBox(width: 4),
-          Expanded(flex: 3, child: Text('Name', style: labelStyle)),
-          const SizedBox(width: 4),
-          Expanded(flex: 3, child: Text('Rate (₹)', style: labelStyle)),
-          const SizedBox(width: 4),
-          Expanded(flex: 2, child: Text('Qty', style: labelStyle)),
-          const SizedBox(width: 4),
-          Expanded(flex: 4, child: Text('Total', style: labelStyle)),
-          const SizedBox(width: 28),
-        ],
       ),
     );
   }
@@ -278,47 +272,218 @@ class _ManualBillLine extends StatelessWidget {
   final VoidCallback onChanged;
   final VoidCallback onDelete;
 
+  Widget _buildUnitDropdown(BuildContext context, {bool isDense = false}) {
+    return DropdownButtonFormField<String>(
+      initialValue: item.unit,
+      isExpanded: true,
+      isDense: isDense,
+      decoration: InputDecoration(
+        labelText: compact ? 'Unit' : null,
+        isDense: isDense,
+        contentPadding: EdgeInsets.symmetric(
+          horizontal: isDense ? 10 : 12,
+          vertical: isDense ? 10 : 12,
+        ),
+      ),
+      items: productUnits
+          .map(
+            (unit) => DropdownMenuItem<String>(
+              value: unit,
+              child: Text(
+                unit,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: compact ? 13 : 14),
+              ),
+            ),
+          )
+          .toList(growable: false),
+      onChanged: (value) {
+        if (value == null) return;
+        item.unit = value;
+        onChanged();
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Padding(
-      padding: EdgeInsets.symmetric(
-        horizontal: compact ? 8 : 20,
-        vertical: compact ? 6 : 16,
-      ),
+
+    if (compact) {
+      return Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: scheme.surface,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: scheme.outlineVariant),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 24,
+                  height: 24,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: scheme.primaryContainer,
+                    borderRadius: BorderRadius.circular(7),
+                  ),
+                  child: Text(
+                    '${index + 1}',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w800,
+                      color: scheme.primary,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: TextField(
+                    controller: item.nameController,
+                    focusNode: item.nameFocusNode,
+                    textInputAction: TextInputAction.next,
+                    onEditingComplete: () => item.rateFocusNode.requestFocus(),
+                    style: const TextStyle(fontSize: 14),
+                    decoration: const InputDecoration(
+                      hintText: 'Product name',
+                      isDense: true,
+                      contentPadding: EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 10,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: scheme.secondary,
+                    borderRadius: BorderRadius.circular(7),
+                  ),
+                  child: Text(
+                    '₹${item.total.toStringAsFixed(2)}',
+                    style: TextStyle(
+                      color: scheme.onSecondary,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+                if (canDelete) ...[
+                  const SizedBox(width: 2),
+                  IconButton(
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints.tightFor(
+                      width: 30,
+                      height: 30,
+                    ),
+                    onPressed: onDelete,
+                    icon: Icon(
+                      Icons.close_rounded,
+                      size: 19,
+                      color: scheme.error,
+                    ),
+                    tooltip: 'Remove item',
+                  ),
+                ],
+              ],
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  flex: 4,
+                  child: TextField(
+                    controller: item.rateController,
+                    focusNode: item.rateFocusNode,
+                    onChanged: (_) => onChanged(),
+                    textInputAction: TextInputAction.next,
+                    onEditingComplete: () => item.qtyFocusNode.requestFocus(),
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    style: const TextStyle(fontSize: 14),
+                    decoration: const InputDecoration(
+                      labelText: 'Rate (₹)',
+                      hintText: '0.00',
+                      isDense: true,
+                      contentPadding: EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 10,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  flex: 3,
+                  child: TextField(
+                    controller: item.qtyController,
+                    focusNode: item.qtyFocusNode,
+                    onChanged: (_) => onChanged(),
+                    textInputAction: TextInputAction.done,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(fontSize: 14),
+                    decoration: const InputDecoration(
+                      labelText: 'Qty',
+                      isDense: true,
+                      contentPadding: EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 10,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  flex: 4,
+                  child: _buildUnitDropdown(context, isDense: true),
+                ),
+              ],
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Container(
+      color: scheme.surface,
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
       child: Row(
         children: [
           SizedBox(
-            width: compact ? 16 : 36,
+            width: 32,
             child: Text(
               '${index + 1}.',
-              maxLines: 1,
-              style: compact
-                  ? Theme.of(context).textTheme.labelSmall
-                  : Theme.of(context).textTheme.bodyLarge,
+              style: Theme.of(context).textTheme.bodyLarge,
             ),
           ),
-          SizedBox(width: compact ? 4 : 12),
+          const SizedBox(width: 10),
           Expanded(
-            flex: compact ? 3 : 5,
+            flex: 4,
             child: TextField(
               controller: item.nameController,
               focusNode: item.nameFocusNode,
               textInputAction: TextInputAction.next,
               onEditingComplete: () => item.rateFocusNode.requestFocus(),
-              style: TextStyle(fontSize: compact ? 12 : 16),
-              decoration: InputDecoration(
-                hintText: compact ? 'Name' : 'Product name',
-                isDense: compact,
-                contentPadding: compact
-                    ? const EdgeInsets.symmetric(horizontal: 3, vertical: 9)
-                    : null,
+              decoration: const InputDecoration(
+                hintText: 'Product name',
+                isDense: true,
               ),
             ),
           ),
-          SizedBox(width: compact ? 4 : 12),
+          const SizedBox(width: 10),
           Expanded(
-            flex: compact ? 3 : 4,
+            flex: 2,
             child: TextField(
               controller: item.rateController,
               focusNode: item.rateFocusNode,
@@ -328,39 +493,34 @@ class _ManualBillLine extends StatelessWidget {
               keyboardType: const TextInputType.numberWithOptions(
                 decimal: true,
               ),
-              textAlign: compact ? TextAlign.center : TextAlign.start,
-              style: TextStyle(fontSize: compact ? 12 : 16),
-              decoration: InputDecoration(
+              decoration: const InputDecoration(
                 hintText: '0.00',
-                isDense: compact,
-                contentPadding: compact
-                    ? const EdgeInsets.symmetric(horizontal: 2, vertical: 9)
-                    : null,
+                isDense: true,
               ),
             ),
           ),
-          SizedBox(width: compact ? 4 : 12),
+          const SizedBox(width: 10),
           Expanded(
-            flex: compact ? 2 : 3,
+            flex: 2,
             child: TextField(
               controller: item.qtyController,
               focusNode: item.qtyFocusNode,
               onChanged: (_) => onChanged(),
               textInputAction: TextInputAction.done,
               keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: compact ? 12 : 16),
-              decoration: InputDecoration(
-                isDense: compact,
-                contentPadding: compact
-                    ? const EdgeInsets.symmetric(horizontal: 2, vertical: 9)
-                    : null,
-              ),
+              decoration: const InputDecoration(isDense: true),
             ),
           ),
-          SizedBox(width: compact ? 4 : 12),
+          const SizedBox(width: 10),
           Expanded(
-            flex: compact ? 4 : 3,
+            flex: 2,
+            child: _buildUnitDropdown(context, isDense: true),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            flex: 2,
             child: FittedBox(
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerRight,
@@ -369,24 +529,27 @@ class _ManualBillLine extends StatelessWidget {
                 textAlign: TextAlign.right,
                 style: Theme.of(context).textTheme.titleSmall?.copyWith(
                       color: scheme.secondary,
-                      fontSize: compact ? 13 : null,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w800,
                     ),
               ),
             ),
           ),
+          const SizedBox(width: 6),
           SizedBox(
-            width: compact ? 28 : (canDelete ? 26 : 0),
+            width: 28,
             child: canDelete
                 ? IconButton(
                     padding: EdgeInsets.zero,
-                    constraints: BoxConstraints.tightFor(
-                      width: compact ? 28 : 26,
-                      height: compact ? 30 : 26,
+                    constraints: const BoxConstraints.tightFor(
+                      width: 28,
+                      height: 28,
                     ),
                     onPressed: onDelete,
-                    icon: Icon(Icons.close_rounded,
-                        size: compact ? 20 : 17, color: scheme.error),
+                    icon: Icon(
+                      Icons.close_rounded,
+                      size: 18,
+                      color: scheme.error,
+                    ),
                     tooltip: 'Remove item',
                   )
                 : null,

@@ -134,6 +134,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       final quantity = quantityValue(
         responseItem['quantity'] ?? sourceItem['quantity'] ?? 0,
       );
+      final unit = (sourceItem['unit'] ?? responseItem['unit'] ?? '')
+          .toString()
+          .trim();
       mergedItems.add({
         ...responseItem,
         'productName': !_isGenericManualName(productName)
@@ -141,6 +144,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             : (fallbackName.isNotEmpty
                 ? fallbackName
                 : 'Manual item ${index + 1}'),
+        if (unit.isNotEmpty) 'unit': unit,
         'sellingPrice': rate,
         'quantity': quantity,
         'total':
@@ -314,10 +318,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             (item['price'] as num?)?.toDouble() ??
             0.0;
         final productName = (item['productName'] ?? '').toString().trim();
+        final unit = (item['unit'] ?? '').toString().trim();
         return _PreviewLine(
           title: productName.isEmpty ? 'Item ${entry.key + 1}' : productName,
           quantity: qty,
-          unit: '',
+          unit: unit,
           price: price,
         );
       }).toList();
