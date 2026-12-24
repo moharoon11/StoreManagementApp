@@ -11,6 +11,7 @@ import '../../services/platform_capabilities.dart';
 import '../../services/storage_service.dart';
 import '../../utils/quantity_utils.dart';
 import '../../utils/money_format.dart';
+import '../../utils/date_time_format.dart';
 import '../../utils/amount_range_input_formatter.dart';
 import '../../widgets/ui_breakpoints.dart';
 import '../../widgets/workspace_ui.dart';
@@ -39,7 +40,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   late final TextEditingController _amountReceivedController;
   final _discountController = TextEditingController();
 
-  DateTime _invoiceDate = DateTime.now();
+  DateTime _invoiceDate = istNow();
   bool _isReceived = true;
   bool _isProcessing = false;
   _DiscountType _discountType = _DiscountType.amount;
@@ -242,6 +243,12 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
       if (response['success'] == true) {
         final invoice = response['data'];
+        if (invoice is Map && invoice['createdAt'] != null) {
+          ApiTimeConfig.calibrateFromServerNow(invoice['createdAt']);
+          await StorageService.saveServerNowOffsetMinutes(
+            ApiTimeConfig.serverNowOffset.inMinutes,
+          );
+        }
         if (invoice is Map && invoice['id'] is num) {
           await StorageService.saveInvoiceDiscount(
             (invoice['id'] as num).toInt(),
@@ -350,178 +357,240 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     dynamic invoice,
     DateTime invoiceDate,
   ) async {
-    final scheme = Theme.of(context).colorScheme;
     final invoiceId = invoice['id'] as int;
     final pdfFilename = 'Invoice_${invoice['invoiceNumber']}.pdf';
 
-    await showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (dialogContext) => AlertDialog(
-        title: Row(
-          children: [
-            Icon(Icons.check_circle_rounded, color: scheme.secondary, size: 22),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                'Checkout completed',
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (pageContext) {
+          final scheme = Theme.of(pageContext).colorScheme;
+          return Scaffold(
+            appBar: AppBar(
+              title: const Text('Invoice created'),
             ),
-          ],
-        ),
-        content: SizedBox(
-          width: 420,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: scheme.surfaceContainerHighest.withValues(alpha: .18),
-                  borderRadius: BorderRadius.circular(18),
-                ),
-                child: Column(
-                  children: [
-                    _InvoiceMetaRow(
-                      label: 'Invoice number',
-                      value: '${invoice['invoiceNumber']}',
-                    ),
-                    const SizedBox(height: 8),
-                    _InvoiceMetaRow(
-                      label: 'Invoice date',
-                      value: DateFormat('dd MMM yyyy').format(invoiceDate),
-                    ),
-                    const SizedBox(height: 8),
-                    _InvoiceMetaRow(
-                      label: 'Grand total',
-                      value: '₹${invoice['grandTotal']}',
-                      accent: scheme.primary,
-                    ),
-                    if (((invoice['discountAmount'] as num?)?.toDouble() ?? 0) >
-                        0) ...[
-                      const SizedBox(height: 8),
-                      _InvoiceMetaRow(
-                        label: invoice['discountType'] == 'PERCENTAGE'
-                            ? 'Discount (${invoice['discountValue']}%)'
-                            : 'Discount',
-                        value: '-₹${invoice['discountAmount']}',
-                        accent: scheme.secondary,
+            body: SafeArea(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 480),
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(18),
+                        decoration: BoxDecoration(
+                          color: scheme.surface,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: scheme.outlineVariant),
+                        ),
+                        child: Column(
+                          children: [
+                            Container(
+                              width: 56,
+                              height: 56,
+                              decoration: BoxDecoration(
+                                color: scheme.secondary.withValues(alpha: 0.12),
+                                shape: BoxShape.circle,
+                              ),
+                              child: Icon(
+                                Icons.check_circle_rounded,
+                                color: scheme.secondary,
+                                size: 32,
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            Text(
+                              'Checkout completed',
+                              style: Theme.of(pageContext).textTheme.titleLarge,
+                            ),
+                            const SizedBox(height: 18),
+                            Container(
+                              padding: const EdgeInsets.all(14),
+                              decoration: BoxDecoration(
+                                color: scheme.surfaceContainerLow,
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(color: scheme.outlineVariant),
+                              ),
+                              child: Column(
+                                children: [
+                                  _InvoiceMetaRow(
+                                    label: 'Invoice number',
+                                    value: '${invoice['invoiceNumber']}',
+                                  ),
+                                  const SizedBox(height: 8),
+                                  _InvoiceMetaRow(
+                                    label: 'Invoice date',
+                                    value: DateFormat('dd MMM yyyy')
+                                        .format(invoiceDate),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  _InvoiceMetaRow(
+                                    label: 'Grand total',
+                                    value: '₹${invoice['grandTotal']}',
+                                    accent: scheme.primary,
+                                  ),
+                                  if (((invoice['discountAmount'] as num?)
+                                              ?.toDouble() ??
+                                          0) >
+                                      0) ...[
+                                    const SizedBox(height: 8),
+                                    _InvoiceMetaRow(
+                                      label:
+                                          invoice['discountType'] == 'PERCENTAGE'
+                                              ? 'Discount (${invoice['discountValue']}%)'
+                                              : 'Discount',
+                                      value: '-₹${invoice['discountAmount']}',
+                                      accent: scheme.secondary,
+                                    ),
+                                  ],
+                                  const SizedBox(height: 8),
+                                  _InvoiceMetaRow(
+                                    label: 'Balance due',
+                                    value: '₹${invoice['balanceDue'] ?? '0.00'}',
+                                    accent: ((invoice['balanceDue'] as num?)
+                                                ?.toDouble() ??
+                                            0) >
+                                        0
+                                        ? scheme.error
+                                        : scheme.secondary,
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 16),
+                            Wrap(
+                              spacing: 10,
+                              runSpacing: 10,
+                              alignment: WrapAlignment.center,
+                              children: [
+                                _InvoiceActionButton(
+                                  icon: Icons.picture_as_pdf_outlined,
+                                  label: 'Save PDF',
+                                  color: scheme.error,
+                                  onTap: () async {
+                                    try {
+                                      final bytes =
+                                          await InvoicePdfService.fetch(
+                                              invoiceId);
+                                      final wasSaved =
+                                          await InvoicePdfService.save(
+                                        bytes,
+                                        pdfFilename,
+                                      );
+                                      if (pageContext.mounted && wasSaved) {
+                                        ScaffoldMessenger.of(pageContext)
+                                            .showSnackBar(
+                                          SnackBar(
+                                            content: Text(
+                                              PlatformCapabilities.isDesktop
+                                                  ? 'PDF saved locally.'
+                                                  : 'PDF saved successfully.',
+                                            ),
+                                          ),
+                                        );
+                                      }
+                                    } catch (e) {
+                                      if (pageContext.mounted) {
+                                        ScaffoldMessenger.of(pageContext)
+                                            .showSnackBar(
+                                          SnackBar(
+                                            content: Text('Error saving PDF: $e'),
+                                          ),
+                                        );
+                                      }
+                                    }
+                                  },
+                                ),
+                                _InvoiceActionButton(
+                                  icon:
+                                      PlatformCapabilities.opensPdfInsteadOfShare
+                                          ? Icons.open_in_new_rounded
+                                          : Icons.share_outlined,
+                                  label: PlatformCapabilities
+                                          .opensPdfInsteadOfShare
+                                      ? 'Open PDF'
+                                      : 'Share',
+                                  color: scheme.secondary,
+                                  onTap: () async {
+                                    try {
+                                      final bytes =
+                                          await InvoicePdfService.fetch(
+                                              invoiceId);
+                                      await Printing.sharePdf(
+                                        bytes: bytes,
+                                        filename: pdfFilename,
+                                        subject:
+                                            'Invoice ${invoice['invoiceNumber']}',
+                                        body:
+                                            'Invoice #${invoice['invoiceNumber']} - Total: ₹${invoice['grandTotal']}',
+                                      );
+                                    } catch (e) {
+                                      if (pageContext.mounted) {
+                                        ScaffoldMessenger.of(pageContext)
+                                            .showSnackBar(
+                                          SnackBar(
+                                            content: Text(
+                                              PlatformCapabilities
+                                                      .opensPdfInsteadOfShare
+                                                  ? 'Error opening PDF: $e'
+                                                  : 'Error sharing PDF: $e',
+                                            ),
+                                          ),
+                                        );
+                                      }
+                                    }
+                                  },
+                                ),
+                                _InvoiceActionButton(
+                                  icon: Icons.print_outlined,
+                                  label: 'Print',
+                                  color: scheme.primary,
+                                  onTap: () async {
+                                    try {
+                                      final bytes =
+                                          await InvoicePdfService.fetch(
+                                              invoiceId);
+                                      await Printing.layoutPdf(
+                                        onLayout: (format) async => bytes,
+                                        name: pdfFilename,
+                                      );
+                                    } catch (e) {
+                                      if (pageContext.mounted) {
+                                        ScaffoldMessenger.of(pageContext)
+                                            .showSnackBar(
+                                          SnackBar(
+                                            content:
+                                                Text('Error printing PDF: $e'),
+                                          ),
+                                        );
+                                      }
+                                    }
+                                  },
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
                       ),
                     ],
-                    const SizedBox(height: 8),
-                    _InvoiceMetaRow(
-                      label: 'Balance due',
-                      value: '₹${invoice['balanceDue'] ?? '0.00'}',
-                      accent:
-                          ((invoice['balanceDue'] as num?)?.toDouble() ?? 0) > 0
-                              ? scheme.error
-                              : scheme.secondary,
-                    ),
-                  ],
+                  ),
                 ),
               ),
-              const SizedBox(height: 14),
-              Wrap(
-                spacing: 10,
-                runSpacing: 10,
-                children: [
-                  _InvoiceActionButton(
-                    icon: Icons.picture_as_pdf_outlined,
-                    label: 'Save PDF',
-                    color: scheme.error,
-                    onTap: () async {
-                      try {
-                        final bytes = await InvoicePdfService.fetch(invoiceId);
-                        final wasSaved = await InvoicePdfService.save(
-                          bytes,
-                          pdfFilename,
-                        );
-                        if (dialogContext.mounted && wasSaved) {
-                          ScaffoldMessenger.of(dialogContext).showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                PlatformCapabilities.isDesktop
-                                    ? 'PDF saved locally.'
-                                    : 'PDF saved successfully.',
-                              ),
-                            ),
-                          );
-                        }
-                      } catch (e) {
-                        if (dialogContext.mounted) {
-                          ScaffoldMessenger.of(dialogContext).showSnackBar(
-                            SnackBar(content: Text('Error saving PDF: $e')),
-                          );
-                        }
-                      }
-                    },
+            ),
+            bottomNavigationBar: SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                child: SizedBox(
+                  height: 48,
+                  child: FilledButton(
+                    onPressed: () => Navigator.pop(pageContext),
+                    child: const Text('Done'),
                   ),
-                  _InvoiceActionButton(
-                    icon: PlatformCapabilities.opensPdfInsteadOfShare
-                        ? Icons.open_in_new_rounded
-                        : Icons.share_outlined,
-                    label: PlatformCapabilities.opensPdfInsteadOfShare
-                        ? 'Open PDF'
-                        : 'Share',
-                    color: scheme.secondary,
-                    onTap: () async {
-                      try {
-                        final bytes = await InvoicePdfService.fetch(invoiceId);
-                        await Printing.sharePdf(
-                          bytes: bytes,
-                          filename: pdfFilename,
-                          subject: 'Invoice ${invoice['invoiceNumber']}',
-                          body:
-                              'Invoice #${invoice['invoiceNumber']} - Total: ₹${invoice['grandTotal']}',
-                        );
-                      } catch (e) {
-                        if (dialogContext.mounted) {
-                          ScaffoldMessenger.of(dialogContext).showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                PlatformCapabilities.opensPdfInsteadOfShare
-                                    ? 'Error opening PDF: $e'
-                                    : 'Error sharing PDF: $e',
-                              ),
-                            ),
-                          );
-                        }
-                      }
-                    },
-                  ),
-                  _InvoiceActionButton(
-                    icon: Icons.print_outlined,
-                    label: 'Print',
-                    color: scheme.primary,
-                    onTap: () async {
-                      try {
-                        final bytes = await InvoicePdfService.fetch(invoiceId);
-                        await Printing.layoutPdf(
-                          onLayout: (format) async => bytes,
-                          name: pdfFilename,
-                        );
-                      } catch (e) {
-                        if (dialogContext.mounted) {
-                          ScaffoldMessenger.of(dialogContext).showSnackBar(
-                            SnackBar(content: Text('Error printing PDF: $e')),
-                          );
-                        }
-                      }
-                    },
-                  ),
-                ],
+                ),
               ),
-            ],
-          ),
-        ),
-        actions: [
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Done'),
-          ),
-        ],
+            ),
+          );
+        },
       ),
     );
   }

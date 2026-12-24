@@ -43,10 +43,10 @@ class _InvoiceHistoryViewState extends State<InvoiceHistoryView> {
   @override
   void initState() {
     super.initState();
-    final now = DateTime.now();
+    final now = istNow();
     _fromDate = DateTime(now.year, now.month, now.day);
     _toDate = now;
-    _loadData();
+    _loadData(forceRefresh: true);
   }
 
   @override
@@ -82,15 +82,8 @@ class _InvoiceHistoryViewState extends State<InvoiceHistoryView> {
         ApiConfig.invoices,
         queryParameters: {
           'PageSize': '100',
-          'FromDate': _fromDate.toIso8601String(),
-          'ToDate': DateTime(
-            _toDate.year,
-            _toDate.month,
-            _toDate.day,
-            23,
-            59,
-            59,
-          ).toIso8601String(),
+          'FromDate': apiUtcQueryStart(_fromDate),
+          'ToDate': apiUtcQueryEnd(_toDate),
         },
         ttl: const Duration(minutes: 2),
         forceRefresh: forceRefresh,
@@ -146,15 +139,8 @@ class _InvoiceHistoryViewState extends State<InvoiceHistoryView> {
       final res = await ApiService.getCached(
         '${ApiConfig.invoices}/summary',
         queryParameters: {
-          'FromDate': _fromDate.toIso8601String(),
-          'ToDate': DateTime(
-            _toDate.year,
-            _toDate.month,
-            _toDate.day,
-            23,
-            59,
-            59,
-          ).toIso8601String(),
+          'FromDate': apiUtcQueryStart(_fromDate),
+          'ToDate': apiUtcQueryEnd(_toDate),
         },
         ttl: const Duration(minutes: 2),
         forceRefresh: forceRefresh,
@@ -266,15 +252,14 @@ class _InvoiceHistoryViewState extends State<InvoiceHistoryView> {
   }
 
   void _openSaleEditModal(Map<String, dynamic> invoice) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => _SaleDetailModal(
-        invoice: invoice,
-        onUpdated: _loadData,
-        onPdfRequested: () =>
-            _downloadPdf(invoice['id'] as int, invoice['invoiceNumber'] ?? '1'),
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => _SaleDetailModal(
+          invoice: invoice,
+          onUpdated: _loadData,
+          onPdfRequested: () =>
+              _downloadPdf(invoice['id'] as int, invoice['invoiceNumber'] ?? '1'),
+        ),
       ),
     );
   }
@@ -290,7 +275,7 @@ class _InvoiceHistoryViewState extends State<InvoiceHistoryView> {
       _fromDate = range.start;
       _toDate = range.end;
     });
-    _loadData();
+    _loadData(forceRefresh: true);
   }
 
   @override
@@ -307,7 +292,7 @@ class _InvoiceHistoryViewState extends State<InvoiceHistoryView> {
           children: [
             if (widget.fullScreen) ...[
               IconButton(
-                onPressed: () => context.read<AppProvider>().setNavIndex(0),
+                onPressed: () => context.read<AppProvider>().goBack(),
                 icon: const Icon(Icons.arrow_back_rounded),
                 tooltip: 'Back',
               ),
@@ -726,15 +711,28 @@ class _ReportSaleCard extends StatelessWidget {
           child: LayoutBuilder(
             builder: (context, constraints) {
               final compact = constraints.maxWidth < 390;
-              final metadata = Text(
-                '$invoiceNumber · $date',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w500,
-                    ),
+              final metadata = Wrap(
+                spacing: 6,
+                runSpacing: 2,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(
+                    invoiceNumber,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                  ),
+                  Text(
+                    '· $date',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w500,
+                        ),
+                  ),
+                ],
               );
               final figures = Wrap(
                 spacing: compact ? 18 : 26,
@@ -1317,177 +1315,160 @@ class _SaleDetailModalState extends State<_SaleDetailModal> {
     final wide = MediaQuery.sizeOf(context).width >= 860;
     final paidColor = _paidColor;
 
-    return Container(
-      height: MediaQuery.sizeOf(context).height * .92,
-      decoration: BoxDecoration(
-        color: Theme.of(context).scaffoldBackgroundColor,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
+    return Scaffold(
+      appBar: AppBar(
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Invoice #${widget.invoice['invoiceNumber'] ?? widget.invoice['id']}',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            Text(
+              formatPhoneDateTime(
+                widget.invoice['createdAt'] ?? widget.invoice['invoiceDate'],
+              ),
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ],
+        ),
+        actions: [
+          IconButton(
+            tooltip: 'Save PDF',
+            onPressed: widget.onPdfRequested,
+            icon: Icon(
+              Icons.picture_as_pdf_outlined,
+              color: scheme.error,
+            ),
+          ),
+          IconButton(
+            tooltip: 'Share',
+            onPressed: _sharePdf,
+            icon: Icon(
+              PlatformCapabilities.opensPdfInsteadOfShare
+                  ? Icons.open_in_new_rounded
+                  : Icons.share_outlined,
+              color: paidColor,
+            ),
+          ),
+          IconButton(
+            tooltip: 'Print',
+            onPressed: _printPdf,
+            icon: Icon(Icons.print_outlined, color: scheme.primary),
+          ),
+          const SizedBox(width: 4),
+        ],
       ),
-      child: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(18, 14, 18, 10),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 980),
+            child: wide
+                ? Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        'Sale ${widget.invoice['id']}',
-                        style: Theme.of(context).textTheme.titleLarge,
+                      Expanded(
+                        child: _SaleMetaPanel(
+                          nameController: _nameController,
+                          mobileController: _mobileController,
+                          amountReceivedController: _amountReceivedController,
+                          isReceived: _isReceived,
+                          isReceiptLocked: _isReceiptLocked,
+                          grandTotal: grandTotal,
+                          balanceDue: balanceDue,
+                          paidColor: paidColor,
+                          onChangedReceived: (value) {
+                            if (_isReceiptLocked) return;
+                            setState(() {
+                              _isReceived = value;
+                              if (_isReceived) {
+                                _amountReceivedController.text =
+                                    grandTotal.toStringAsFixed(2);
+                              } else {
+                                _amountReceivedController.text = '0.00';
+                              }
+                            });
+                          },
+                          onAmountChanged: () => setState(() {}),
+                        ),
                       ),
-                      const SizedBox(height: 4),
-                      Text(
-                        formatPhoneDateTime(widget.invoice['createdAt'] ??
-                            widget.invoice['invoiceDate']),
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color: scheme.onSurface.withValues(alpha: .62),
-                            ),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: _ItemLedgerPanel(
+                          items: items,
+                          grandTotal: grandTotal,
+                        ),
+                      ),
+                    ],
+                  )
+                : Column(
+                    children: [
+                      _SaleMetaPanel(
+                        nameController: _nameController,
+                        mobileController: _mobileController,
+                        amountReceivedController: _amountReceivedController,
+                        isReceived: _isReceived,
+                        isReceiptLocked: _isReceiptLocked,
+                        grandTotal: grandTotal,
+                        balanceDue: balanceDue,
+                        paidColor: paidColor,
+                        onChangedReceived: (value) {
+                          if (_isReceiptLocked) return;
+                          setState(() {
+                            _isReceived = value;
+                            if (_isReceived) {
+                              _amountReceivedController.text =
+                                  grandTotal.toStringAsFixed(2);
+                            } else {
+                              _amountReceivedController.text = '0.00';
+                            }
+                          });
+                        },
+                        onAmountChanged: () => setState(() {}),
+                      ),
+                      const SizedBox(height: 16),
+                      _ItemLedgerPanel(
+                        items: items,
+                        grandTotal: grandTotal,
                       ),
                     ],
                   ),
-                ),
-                IconButton(
-                  onPressed: widget.onPdfRequested,
-                  icon: Icon(
-                    Icons.picture_as_pdf_outlined,
-                    color: scheme.error,
-                  ),
-                ),
-                IconButton(
-                  onPressed: _sharePdf,
-                  icon: Icon(
-                    PlatformCapabilities.opensPdfInsteadOfShare
-                        ? Icons.open_in_new_rounded
-                        : Icons.share_outlined,
-                    color: paidColor,
-                  ),
-                ),
-                IconButton(
-                  onPressed: _printPdf,
-                  icon: Icon(Icons.print_outlined, color: scheme.primary),
-                ),
-                IconButton(
-                  onPressed: () => Navigator.pop(context),
-                  icon: const Icon(Icons.close_rounded),
-                ),
-              ],
-            ),
           ),
-          Divider(height: 1, color: scheme.outlineVariant),
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 980),
-                  child: wide
-                      ? Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(
-                              child: _SaleMetaPanel(
-                                nameController: _nameController,
-                                mobileController: _mobileController,
-                                amountReceivedController:
-                                    _amountReceivedController,
-                                isReceived: _isReceived,
-                                isReceiptLocked: _isReceiptLocked,
-                                grandTotal: grandTotal,
-                                balanceDue: balanceDue,
-                                paidColor: paidColor,
-                                onChangedReceived: (value) {
-                                  if (_isReceiptLocked) return;
-                                  setState(() {
-                                    _isReceived = value;
-                                    if (_isReceived) {
-                                      _amountReceivedController.text =
-                                          grandTotal.toStringAsFixed(2);
-                                    } else {
-                                      _amountReceivedController.text = '0.00';
-                                    }
-                                  });
-                                },
-                                onAmountChanged: () => setState(() {}),
-                              ),
-                            ),
-                            const SizedBox(width: 16),
-                            Expanded(
-                              child: _ItemLedgerPanel(
-                                items: items,
-                                grandTotal: grandTotal,
-                              ),
-                            ),
-                          ],
+        ),
+      ),
+      bottomNavigationBar: SafeArea(
+        top: false,
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+          decoration: BoxDecoration(
+            color: scheme.surface,
+            border: Border(top: BorderSide(color: scheme.outlineVariant)),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: _isSaving ? null : _deleteInvoice,
+                  child: const Text('Delete'),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: FilledButton(
+                  onPressed: _isSaving ? null : _saveChanges,
+                  child: _isSaving
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
                         )
-                      : Column(
-                          children: [
-                            _SaleMetaPanel(
-                              nameController: _nameController,
-                              mobileController: _mobileController,
-                              amountReceivedController:
-                                  _amountReceivedController,
-                              isReceived: _isReceived,
-                              isReceiptLocked: _isReceiptLocked,
-                              grandTotal: grandTotal,
-                              balanceDue: balanceDue,
-                              paidColor: paidColor,
-                              onChangedReceived: (value) {
-                                if (_isReceiptLocked) return;
-                                setState(() {
-                                  _isReceived = value;
-                                  if (_isReceived) {
-                                    _amountReceivedController.text =
-                                        grandTotal.toStringAsFixed(2);
-                                  } else {
-                                    _amountReceivedController.text = '0.00';
-                                  }
-                                });
-                              },
-                              onAmountChanged: () => setState(() {}),
-                            ),
-                            const SizedBox(height: 16),
-                            _ItemLedgerPanel(
-                              items: items,
-                              grandTotal: grandTotal,
-                            ),
-                          ],
-                        ),
+                      : const Text('Save changes'),
                 ),
               ),
-            ),
+            ],
           ),
-          SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: _isSaving ? null : _deleteInvoice,
-                      child: const Text('Delete'),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: FilledButton(
-                      onPressed: _isSaving ? null : _saveChanges,
-                      child: _isSaving
-                          ? const SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Text('Save changes'),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }

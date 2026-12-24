@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 
 import '../config/api_config.dart';
+import '../utils/date_time_format.dart';
 import 'storage_service.dart';
 
 class ApiService {
@@ -289,6 +290,7 @@ class ApiService {
   }
 
   static dynamic _processResponse(http.Response response) {
+    ApiTimeConfig.captureHttpDateHeader(response.headers['date']);
     if (response.statusCode == 402) {
       onSubscriptionRequired?.call();
       throw Exception('An active subscription or free trial is required.');

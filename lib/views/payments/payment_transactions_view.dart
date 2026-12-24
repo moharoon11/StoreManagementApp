@@ -96,17 +96,8 @@ class _PaymentTransactionsViewState extends State<PaymentTransactionsView> {
 
   Future<List<_PaymentTransaction>> _loadInvoices() async {
     final query = <String, String>{'PageSize': '500'};
-    if (_fromDate != null) query['FromDate'] = _fromDate!.toIso8601String();
-    if (_toDate != null) {
-      query['ToDate'] = DateTime(
-        _toDate!.year,
-        _toDate!.month,
-        _toDate!.day,
-        23,
-        59,
-        59,
-      ).toIso8601String();
-    }
+    if (_fromDate != null) query['FromDate'] = apiUtcQueryStart(_fromDate!);
+    if (_toDate != null) query['ToDate'] = apiUtcQueryEnd(_toDate!);
     final response =
         await ApiService.get(ApiConfig.invoices, queryParameters: query);
     final rows = _rows(response);
@@ -273,7 +264,7 @@ class _PaymentTransactionsViewState extends State<PaymentTransactionsView> {
   }
 
   void _applyScope(_RangeScope scope, {bool reload = true}) {
-    final today = DateTime.now();
+    final today = istNow();
     final startOfToday = DateTime(today.year, today.month, today.day);
     setState(() {
       _scope = scope;
@@ -833,8 +824,7 @@ String _storeText(dynamic value, String fallback) {
   return text.isEmpty || text == 'null' ? fallback : text;
 }
 
-DateTime _dateOf(dynamic value) =>
-    DateTime.tryParse(value?.toString() ?? '')?.toLocal() ?? DateTime.now();
+DateTime _dateOf(dynamic value) => parseApiDateTime(value) ?? DateTime.now();
 String _customerOf(Map<String, dynamic> row) {
   final name = (row['customerName'] ?? '').toString().trim();
   return name == 'NO_NAME' || name == 'Walk-in customer' ? '' : name;
@@ -851,9 +841,10 @@ String _initials(String value) {
 }
 
 String _dayLabel(DateTime date) {
-  final now = DateTime.now();
+  final now = istNow();
   final today = DateTime(now.year, now.month, now.day);
-  if (date == today) return 'Today';
-  if (date == today.subtract(const Duration(days: 1))) return 'Yesterday';
-  return DateFormat('EEEE, dd MMMM y').format(date);
+  final target = DateTime(date.year, date.month, date.day);
+  if (target == today) return 'Today';
+  if (target == today.subtract(const Duration(days: 1))) return 'Yesterday';
+  return DateFormat('EEEE, dd MMMM y').format(target);
 }

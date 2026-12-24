@@ -1192,11 +1192,25 @@ class _CompactHeader extends StatelessWidget {
     return Container(
       height: 54,
       color: scheme.surface,
-      padding: const EdgeInsets.fromLTRB(14, 0, 10, 0),
+      padding: const EdgeInsets.fromLTRB(8, 0, 10, 0),
       child: Row(
         children: [
-          const SuperBillLogo(size: 34),
-          const SizedBox(width: 10),
+          if (provider.selectedNavIndex != 0) ...[
+            IconButton(
+              tooltip: 'Back',
+              onPressed: provider.goBack,
+              icon: Icon(
+                Icons.arrow_back_ios_new_rounded,
+                size: 19,
+                color: scheme.onSurface,
+              ),
+            ),
+            const SizedBox(width: 2),
+          ] else ...[
+            const SizedBox(width: 6),
+            const SuperBillLogo(size: 34),
+            const SizedBox(width: 10),
+          ],
           Expanded(
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,

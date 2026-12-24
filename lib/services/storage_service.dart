@@ -23,6 +23,7 @@ class StorageService {
   static const String _keyThemeStyle = 'theme_style';
   static const String _keyPrimaryColor = 'theme_primary_color';
   static const String _keySecondaryColor = 'theme_secondary_color';
+  static const String _keyServerNowOffsetMinutes = 'server_now_offset_minutes';
 
   static Future<void> saveAuthData(
       {required String token,
@@ -360,6 +361,16 @@ class StorageService {
     await prefs.setString(_keyThemeStyle, style);
     await prefs.setInt(_keyPrimaryColor, primaryColor);
     await prefs.setInt(_keySecondaryColor, secondaryColor);
+  }
+
+  static Future<int> getServerNowOffsetMinutes() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getInt(_keyServerNowOffsetMinutes) ?? 0;
+  }
+
+  static Future<void> saveServerNowOffsetMinutes(int minutes) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(_keyServerNowOffsetMinutes, minutes);
   }
 
   static Future<void> clearAuthData() async {

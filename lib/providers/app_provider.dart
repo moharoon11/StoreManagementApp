@@ -8,6 +8,7 @@ import '../services/favourite_service.dart';
 import '../services/storage_service.dart';
 import '../config/api_config.dart';
 import '../theme/app_theme.dart';
+import '../utils/date_time_format.dart';
 import '../utils/quantity_utils.dart';
 
 class AppProvider extends ChangeNotifier with WidgetsBindingObserver {
@@ -51,6 +52,9 @@ class AppProvider extends ChangeNotifier with WidgetsBindingObserver {
 
   int _selectedNavIndex = 0;
   int get selectedNavIndex => _selectedNavIndex;
+
+  final List<int> _navHistory = <int>[];
+  bool get canGoBack => _selectedNavIndex != 0 || _navHistory.isNotEmpty;
 
   bool _isLoading = false;
   bool get isLoading => _isLoading;
@@ -129,6 +133,8 @@ class AppProvider extends ChangeNotifier with WidgetsBindingObserver {
 
   Future<void> checkAuth() async {
     try {
+      final offsetMinutes = await StorageService.getServerNowOffsetMinutes();
+      ApiTimeConfig.serverNowOffset = Duration(minutes: offsetMinutes);
       final themePrefs = await StorageService.getThemePreferences();
       _themeStyle = AppThemeStyle.fromName(themePrefs['style'] as String?);
       final savedPrimary = themePrefs['primaryColor'];
@@ -265,7 +271,22 @@ class AppProvider extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   void setNavIndex(int index) {
+    if (_selectedNavIndex == index) return;
+    _navHistory.add(_selectedNavIndex);
+    if (_navHistory.length > 20) _navHistory.removeAt(0);
     _selectedNavIndex = index;
+    unawaited(_persistStartupState());
+    notifyListeners();
+  }
+
+  void goBack() {
+    if (_navHistory.isNotEmpty) {
+      _selectedNavIndex = _navHistory.removeLast();
+    } else if (_selectedNavIndex != 0) {
+      _selectedNavIndex = 0;
+    } else {
+      return;
+    }
     unawaited(_persistStartupState());
     notifyListeners();
   }
@@ -568,6 +589,7 @@ class AppProvider extends ChangeNotifier with WidgetsBindingObserver {
     _pendingFavouriteOperations.clear();
     _cartItems.clear();
     _selectedNavIndex = 0;
+    _navHistory.clear();
     notifyListeners();
   }
 
