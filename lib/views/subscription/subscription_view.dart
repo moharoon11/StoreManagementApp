@@ -196,25 +196,18 @@ class _SubscriptionViewState extends State<SubscriptionView> {
     String? badge,
   }) {
     final featured = badge == 'Most popular';
-    final accent = featured ? const Color(0xFF0F766E) : const Color(0xFF233C5B);
+    final accent = featured ? const Color(0xFFE11D6D) : const Color(0xFF171A1F);
     final monthlyMinor = (minor * 30 / (durationSeconds / 86400)).round();
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: featured ? const Color(0xFFF0FAF6) : Colors.white,
-        borderRadius: BorderRadius.circular(24),
+        color: featured ? const Color(0xFFFDECF3) : Colors.white,
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: featured ? const Color(0xFF41B896) : const Color(0xFFDCE6E9),
-          width: featured ? 1.6 : 1,
+          color: featured ? const Color(0xFFE11D6D) : const Color(0xFFECEEF2),
+          width: featured ? 1.5 : 1,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF183B4A).withValues(alpha: .06),
-            blurRadius: 22,
-            offset: const Offset(0, 9),
-          ),
-        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -241,7 +234,7 @@ class _SubscriptionViewState extends State<SubscriptionView> {
                 child: Text(title,
                     style: Theme.of(context).textTheme.titleMedium?.copyWith(
                           fontWeight: FontWeight.w800,
-                          color: const Color(0xFF183B4A),
+                          color: const Color(0xFF171A1F),
                         )),
               ),
               if (badge != null)
@@ -264,7 +257,7 @@ class _SubscriptionViewState extends State<SubscriptionView> {
           const SizedBox(height: 18),
           Text(_price(minor, currency),
               style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                    color: const Color(0xFF102F3D),
+                    color: const Color(0xFF171A1F),
                     fontWeight: FontWeight.w800,
                   )),
           const SizedBox(height: 3),
@@ -272,7 +265,7 @@ class _SubscriptionViewState extends State<SubscriptionView> {
               durationSeconds < 86400
                   ? 'Short test access for $title'
                   : 'About ${_price(monthlyMinor, currency)} per month',
-              style: const TextStyle(color: Color(0xFF55727B), fontSize: 13)),
+              style: const TextStyle(color: Color(0xFF6B7280), fontSize: 13)),
           const SizedBox(height: 14),
           Row(
             children: [
@@ -281,7 +274,7 @@ class _SubscriptionViewState extends State<SubscriptionView> {
               Expanded(
                 child: Text('Full access for $title · one payment',
                     style: const TextStyle(
-                        color: Color(0xFF415D66), fontSize: 12)),
+                        color: Color(0xFF4B5563), fontSize: 12)),
               ),
             ],
           ),
@@ -338,7 +331,7 @@ class _SubscriptionViewState extends State<SubscriptionView> {
       return active && amount > 0;
     }).toList();
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F8F7),
+      backgroundColor: const Color(0xFFF8F9FB),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : SafeArea(
@@ -349,14 +342,10 @@ class _SubscriptionViewState extends State<SubscriptionView> {
                     padding: const EdgeInsets.fromLTRB(18, 18, 18, 32),
                     children: [
                       Container(
-                        padding: const EdgeInsets.all(26),
+                        padding: const EdgeInsets.all(24),
                         decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: [Color(0xFF123E49), Color(0xFF0F766E)],
-                          ),
-                          borderRadius: BorderRadius.circular(30),
+                          color: const Color(0xFFE11D6D),
+                          borderRadius: BorderRadius.circular(20),
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -396,7 +385,7 @@ class _SubscriptionViewState extends State<SubscriptionView> {
                             const Text(
                               'One simple workspace to sell, stay on top of stock, and understand your business.',
                               style: TextStyle(
-                                  color: Color(0xFFD6F2EA),
+                                  color: Color(0xFFFCE7F3),
                                   fontSize: 14,
                                   height: 1.5),
                             ),
@@ -458,13 +447,13 @@ class _SubscriptionViewState extends State<SubscriptionView> {
                               .textTheme
                               .headlineSmall
                               ?.copyWith(
-                                color: const Color(0xFF183B4A),
+                                color: const Color(0xFF171A1F),
                                 fontWeight: FontWeight.w800,
                               )),
                       const SizedBox(height: 5),
                       const Text(
                         'Every plan includes the same tools. Pay once for the term you choose; no automatic renewal.',
-                        style: TextStyle(color: Color(0xFF55727B), height: 1.4),
+                        style: TextStyle(color: Color(0xFF6B7280), height: 1.4),
                       ),
                       const SizedBox(height: 18),
                       for (final option in activeOptions)

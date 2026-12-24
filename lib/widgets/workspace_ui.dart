@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'ui_breakpoints.dart';
 
-/// Reusable atmospheric backdrop shared by the auth flow and workspace.
+/// Clean flat canvas matching the Sell, Products, and Categories pages.
 class WorkspaceBackdrop extends StatelessWidget {
   const WorkspaceBackdrop({
     super.key,
@@ -15,121 +15,14 @@ class WorkspaceBackdrop extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final background = Theme.of(context).scaffoldBackgroundColor;
-    final compact = Ui.isCompact(context);
-
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            _blend(background, scheme.primary, compact ? .012 : .025),
-            _blend(background, scheme.secondary, compact ? .016 : .035),
-            _blend(background, scheme.surface, .008),
-          ],
-        ),
-      ),
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          if (!compact)
-            Positioned.fill(
-              child: CustomPaint(
-                painter: _BackdropGridPainter(
-                  color: scheme.onSurface.withValues(
-                    alpha: Theme.of(context).brightness == Brightness.dark
-                        ? .055
-                        : .03,
-                  ),
-                ),
-              ),
-            ),
-          if (!compact)
-            Positioned(
-              top: -120,
-              right: -80,
-              child: _BackdropGlow(
-                size: 320,
-                color: scheme.primary.withValues(alpha: .18),
-              ),
-            ),
-          if (!compact)
-            Positioned(
-              bottom: -140,
-              left: -90,
-              child: _BackdropGlow(
-                size: 360,
-                color: scheme.secondary.withValues(alpha: .12),
-              ),
-            ),
-          if (child != null) child!,
-        ],
-      ),
-    );
-  }
-
-  static Color _blend(Color a, Color b, double amount) =>
-      Color.lerp(a, b, amount) ?? a;
-}
-
-class _BackdropGlow extends StatelessWidget {
-  const _BackdropGlow({
-    required this.size,
-    required this.color,
-  });
-
-  final double size;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return IgnorePointer(
-      child: Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          gradient: RadialGradient(
-            colors: [
-              color,
-              color.withValues(alpha: 0),
-            ],
-          ),
-        ),
-      ),
+    return ColoredBox(
+      color: Theme.of(context).scaffoldBackgroundColor,
+      child: child ?? const SizedBox.shrink(),
     );
   }
 }
 
-class _BackdropGridPainter extends CustomPainter {
-  const _BackdropGridPainter({required this.color});
-
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    const spacing = 56.0;
-    final paint = Paint()
-      ..color = color
-      ..strokeWidth = 1;
-
-    for (var x = 0.0; x <= size.width; x += spacing) {
-      canvas.drawLine(Offset(x, 0), Offset(x, size.height), paint);
-    }
-
-    for (var y = 0.0; y <= size.height; y += spacing) {
-      canvas.drawLine(Offset(0, y), Offset(size.width, y), paint);
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _BackdropGridPainter oldDelegate) =>
-      oldDelegate.color != color;
-}
-
-/// Shared page scaffolding and building blocks for the redesigned workspace.
+/// Shared page scaffolding and building blocks for the unified workspace.
 class WorkspacePage extends StatelessWidget {
   const WorkspacePage({
     super.key,
@@ -147,13 +40,11 @@ class WorkspacePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;
-    final maxWidth = fullWidth ? double.infinity : width < Ui.phoneMax
-        ? 392.0
-        : width < 560
-            ? 428.0
-            : width < Ui.compactMax
-                ? 520.0
-                : Ui.maxContentWidth;
+    final maxWidth = fullWidth
+        ? double.infinity
+        : width < Ui.compactMax
+            ? double.infinity
+            : Ui.maxContentWidth;
 
     return SafeArea(
       top: false,
@@ -200,24 +91,24 @@ class PageIntro extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Container(
-                width: compact ? 8 : 10,
-                height: compact ? 8 : 10,
+                width: 7,
+                height: 7,
                 decoration: BoxDecoration(
                   color: scheme.primary,
                   shape: BoxShape.circle,
                 ),
               ),
-              SizedBox(width: compact ? 8 : 10),
+              const SizedBox(width: 8),
               Text(
                 eyebrow.toUpperCase(),
                 style: textTheme.labelSmall?.copyWith(
                   color: scheme.primary,
-                  letterSpacing: compact ? 1.8 : 2.2,
+                  letterSpacing: 1.4,
                 ),
               ),
             ],
           ),
-          SizedBox(height: compact ? 8 : 12),
+          SizedBox(height: compact ? 6 : 8),
           Text(
             title,
             style: (compact ? textTheme.headlineSmall : textTheme.headlineLarge)
@@ -225,14 +116,13 @@ class PageIntro extends StatelessWidget {
               fontSize: Ui.headingSize(context),
             ),
           ),
-          SizedBox(height: compact ? 6 : 8),
+          const SizedBox(height: 4),
           Text(
             description,
             maxLines: compact ? 2 : null,
             overflow: compact ? TextOverflow.ellipsis : TextOverflow.visible,
-            style: (compact ? textTheme.bodyMedium : textTheme.bodyLarge)
-                ?.copyWith(
-              color: scheme.onSurface.withValues(alpha: .7),
+            style: textTheme.bodyMedium?.copyWith(
+              color: scheme.onSurfaceVariant,
             ),
           ),
         ],
@@ -253,13 +143,12 @@ class PageIntro extends StatelessWidget {
     }
 
     return SurfacePanel(
-      color: _blend(scheme.surface, scheme.primary, .025),
-      padding: const EdgeInsets.all(22),
+      padding: const EdgeInsets.all(18),
       child: Wrap(
         alignment: WrapAlignment.spaceBetween,
         crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: 18,
-        runSpacing: 18,
+        spacing: 16,
+        runSpacing: 14,
         children: [
           introCopy,
           if (action != null) action!,
@@ -273,7 +162,7 @@ class SurfacePanel extends StatelessWidget {
   const SurfacePanel({
     super.key,
     required this.child,
-    this.padding = const EdgeInsets.all(18),
+    this.padding = const EdgeInsets.all(16),
     this.color,
   });
 
@@ -284,46 +173,17 @@ class SurfacePanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final panelColor = color ?? scheme.surface;
     final phone = Ui.isPhone(context);
-    final compact = Ui.isCompact(context);
-    final radius = phone
-        ? 18.0
-        : compact
-            ? 22.0
-            : 28.0;
-    final resolvedPadding = padding == const EdgeInsets.all(18)
-        ? EdgeInsets.all(phone
-            ? 12
-            : compact
-                ? 14
-                : 18)
+    final resolvedPadding = padding == const EdgeInsets.all(16)
+        ? EdgeInsets.all(phone ? 12 : 16)
         : padding;
 
     return Container(
       padding: resolvedPadding,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(radius),
-        border: Border.all(
-          color: scheme.outlineVariant.withValues(alpha: phone ? .78 : 1),
-        ),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            panelColor,
-            _blend(panelColor, scheme.primary, phone ? .008 : .018),
-          ],
-        ),
-        boxShadow: phone
-            ? const []
-            : [
-                BoxShadow(
-                  color: scheme.shadow.withValues(alpha: compact ? .05 : .08),
-                  blurRadius: compact ? 18 : 30,
-                  offset: Offset(0, compact ? 8 : 16),
-                ),
-              ],
+        color: color ?? scheme.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: scheme.outlineVariant),
       ),
       child: child,
     );
@@ -337,7 +197,7 @@ class SectionPanel extends StatelessWidget {
     required this.child,
     this.subtitle,
     this.action,
-    this.padding = const EdgeInsets.all(18),
+    this.padding = const EdgeInsets.all(16),
   });
 
   final String title;
@@ -351,17 +211,9 @@ class SectionPanel extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
     final phone = Ui.isPhone(context);
-    final compact = Ui.isCompact(context);
-    final radius = phone
-        ? 18.0
-        : compact
-            ? 22.0
-            : 28.0;
     final resolvedPadding = phone
         ? const EdgeInsets.symmetric(horizontal: 12, vertical: 12)
-        : compact
-            ? const EdgeInsets.symmetric(horizontal: 14, vertical: 14)
-            : padding;
+        : padding;
 
     return SurfacePanel(
       padding: EdgeInsets.zero,
@@ -373,16 +225,10 @@ class SectionPanel extends StatelessWidget {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
+              Padding(
                 padding: resolvedPadding,
-                decoration: BoxDecoration(
-                  color: scheme.primary.withValues(alpha: phone ? .04 : .06),
-                  borderRadius: BorderRadius.vertical(
-                    top: Radius.circular(radius),
-                  ),
-                ),
                 child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     Expanded(
                       child: Column(
@@ -390,28 +236,22 @@ class SectionPanel extends StatelessWidget {
                         children: [
                           Text(
                             title,
-                            style: compact
-                                ? textTheme.titleMedium
-                                : textTheme.titleLarge,
+                            style: textTheme.titleMedium,
                           ),
                           if (subtitle != null) ...[
-                            SizedBox(height: compact ? 4 : 6),
+                            const SizedBox(height: 2),
                             Text(
                               subtitle!,
-                              maxLines: compact ? 2 : null,
-                              overflow: compact
-                                  ? TextOverflow.ellipsis
-                                  : TextOverflow.visible,
-                              style: textTheme.bodyMedium?.copyWith(
-                                color: scheme.onSurface.withValues(alpha: .65),
-                              ),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: textTheme.bodySmall,
                             ),
                           ],
                         ],
                       ),
                     ),
                     if (action != null) ...[
-                      const SizedBox(width: 12),
+                      const SizedBox(width: 10),
                       action!,
                     ],
                   ],
@@ -432,8 +272,8 @@ class AdaptiveWrapGrid extends StatelessWidget {
     super.key,
     required this.children,
     required this.minItemWidth,
-    this.spacing = 14,
-    this.runSpacing = 14,
+    this.spacing = 12,
+    this.runSpacing = 12,
     this.compactMinItemWidth,
   });
 
@@ -496,64 +336,39 @@ class StatTile extends StatelessWidget {
     final compact = Ui.isCompact(context);
 
     return SurfacePanel(
-      padding: EdgeInsets.all(compact ? 12 : 16),
+      padding: EdgeInsets.all(compact ? 12 : 15),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Container(
-                width: compact ? 40 : 46,
-                height: compact ? 40 : 46,
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: .14),
-                  borderRadius: BorderRadius.circular(compact ? 14 : 16),
-                ),
-                child: Icon(icon, size: compact ? 18 : 20, color: color),
-              ),
-              const Spacer(),
-              Container(
-                width: compact ? 36 : 44,
-                height: 5,
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: .18),
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                alignment: Alignment.centerLeft,
-                child: FractionallySizedBox(
-                  widthFactor: .72,
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: color,
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                  ),
-                ),
-              ),
-            ],
+          Container(
+            width: compact ? 38 : 42,
+            height: compact ? 38 : 42,
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: .11),
+              borderRadius: BorderRadius.circular(11),
+            ),
+            child: Icon(icon, size: compact ? 18 : 20, color: color),
           ),
-          SizedBox(height: compact ? 12 : 18),
+          SizedBox(height: compact ? 10 : 14),
           Text(
             label.toUpperCase(),
             style: textTheme.labelSmall?.copyWith(
-              color: scheme.onSurface.withValues(alpha: .58),
-              letterSpacing: compact ? 1.2 : 1.6,
+              color: scheme.onSurfaceVariant,
+              letterSpacing: 0.9,
             ),
           ),
-          SizedBox(height: compact ? 6 : 8),
+          const SizedBox(height: 4),
           Text(
             value,
             style: compact ? textTheme.titleLarge : textTheme.headlineSmall,
           ),
           if (note != null) ...[
-            SizedBox(height: compact ? 6 : 8),
+            const SizedBox(height: 4),
             Text(
               note!,
-              maxLines: compact ? 2 : null,
-              overflow: compact ? TextOverflow.ellipsis : TextOverflow.visible,
-              style: textTheme.bodySmall?.copyWith(
-                color: scheme.onSurface.withValues(alpha: .66),
-              ),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: textTheme.bodySmall,
             ),
           ],
         ],
@@ -576,16 +391,12 @@ class StatusPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final compact = Ui.isCompact(context);
     return Container(
-      padding: EdgeInsets.symmetric(
-        horizontal: compact ? 10 : 12,
-        vertical: compact ? 6 : 8,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
       decoration: BoxDecoration(
-        color: background ?? color.withValues(alpha: .11),
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: color.withValues(alpha: .18)),
+        color: background ?? color.withValues(alpha: .10),
+        borderRadius: BorderRadius.circular(7),
+        border: Border.all(color: color.withValues(alpha: .20)),
       ),
       child: Text(
         label,
@@ -614,41 +425,32 @@ class EmptyCanvas extends StatelessWidget {
 
     return Center(
       child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: compact ? 360 : 420),
-        child: SurfacePanel(
-          padding: EdgeInsets.symmetric(
-            horizontal: compact ? 18 : 24,
-            vertical: compact ? 20 : 28,
-          ),
-          color: _blend(scheme.surface, scheme.primary, .015),
+        constraints: BoxConstraints(maxWidth: compact ? 320 : 380),
+        child: Padding(
+          padding: const EdgeInsets.all(24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               Container(
-                width: compact ? 58 : 74,
-                height: compact ? 58 : 74,
+                width: 60,
+                height: 60,
                 decoration: BoxDecoration(
-                  color: scheme.primary.withValues(alpha: .12),
+                  color: scheme.surfaceContainer,
                   shape: BoxShape.circle,
                 ),
-                child:
-                    Icon(icon, color: scheme.primary, size: compact ? 24 : 30),
+                child: Icon(icon, color: scheme.onSurfaceVariant, size: 28),
               ),
-              SizedBox(height: compact ? 14 : 18),
+              const SizedBox(height: 14),
               Text(
                 title,
                 textAlign: TextAlign.center,
-                style: compact
-                    ? Theme.of(context).textTheme.titleMedium
-                    : Theme.of(context).textTheme.titleLarge,
+                style: Theme.of(context).textTheme.titleMedium,
               ),
-              SizedBox(height: compact ? 6 : 8),
+              const SizedBox(height: 6),
               Text(
                 detail,
                 textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: scheme.onSurface.withValues(alpha: .66),
-                    ),
+                style: Theme.of(context).textTheme.bodySmall,
               ),
             ],
           ),
@@ -657,5 +459,3 @@ class EmptyCanvas extends StatelessWidget {
     );
   }
 }
-
-Color _blend(Color a, Color b, double amount) => Color.lerp(a, b, amount) ?? a;

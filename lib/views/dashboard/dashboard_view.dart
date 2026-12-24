@@ -283,50 +283,57 @@ class _MobileSalesPulse extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(15),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [
-            scheme.primary,
-            Color.lerp(scheme.primary, scheme.secondary, .72)!,
-          ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(22),
-        boxShadow: [
-          BoxShadow(
-            color: scheme.primary.withValues(alpha: .22),
-            blurRadius: 18,
-            offset: const Offset(0, 8),
-          ),
-        ],
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFECEEF2)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            "TODAY'S SALES",
-            style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                  color: Colors.white.withValues(alpha: .78),
-                  letterSpacing: 1.1,
+          Row(
+            children: [
+              Text(
+                "TODAY'S SALES",
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: const Color(0xFF6B7280),
+                      letterSpacing: 1.0,
+                    ),
+              ),
+              const Spacer(),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF1B8A3D),
+                  borderRadius: BorderRadius.circular(6),
                 ),
+                child: const Text(
+                  'LIVE',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.6,
+                  ),
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 6),
           Text(
             '₹$sales',
-            style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                  color: Colors.white,
+            style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                  color: const Color(0xFF171A1F),
                   fontWeight: FontWeight.w800,
                 ),
           ),
           const SizedBox(height: 12),
           _MobileSalesChart(salesTrend: salesTrend),
           const SizedBox(height: 12),
-          Container(height: 1, color: Colors.white.withValues(alpha: .24)),
+          const Divider(height: 1, color: Color(0xFFECEEF2)),
           const SizedBox(height: 10),
           Row(
             children: [
@@ -337,8 +344,8 @@ class _MobileSalesPulse extends StatelessWidget {
               ),
               Container(
                 width: 1,
-                height: 38,
-                color: Colors.white.withValues(alpha: .28),
+                height: 36,
+                color: const Color(0xFFECEEF2),
               ),
               _PulseMetric(
                 icon: Icons.inventory_2_outlined,
@@ -375,14 +382,17 @@ class _MobileSalesChart extends StatelessWidget {
         height: 104,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: .08),
-          borderRadius: BorderRadius.circular(14),
+          color: const Color(0xFFF8F9FB),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: const Color(0xFFECEEF2)),
         ),
-        child: Text(
+        child: const Text(
           'Sales activity will appear here',
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: Colors.white.withValues(alpha: .72),
-              ),
+          style: TextStyle(
+            color: Color(0xFF6B7280),
+            fontSize: 12.5,
+            fontWeight: FontWeight.w500,
+          ),
         ),
       );
     }
@@ -400,8 +410,8 @@ class _MobileSalesChart extends StatelessWidget {
             show: true,
             drawVerticalLine: false,
             horizontalInterval: maxY == 0 ? 25 : maxY / 3,
-            getDrawingHorizontalLine: (_) => FlLine(
-              color: Colors.white.withValues(alpha: .16),
+            getDrawingHorizontalLine: (_) => const FlLine(
+              color: Color(0xFFECEEF2),
               strokeWidth: 1,
             ),
           ),
@@ -410,11 +420,11 @@ class _MobileSalesChart extends StatelessWidget {
             LineChartBarData(
               spots: spots,
               isCurved: true,
-              color: Colors.white,
-              barWidth: 3,
+              color: const Color(0xFF1B8A3D),
+              barWidth: 2.8,
               belowBarData: BarAreaData(
                 show: true,
-                color: Colors.white.withValues(alpha: .13),
+                color: const Color(0xFF1B8A3D).withValues(alpha: .10),
               ),
               dotData: const FlDotData(show: false),
             ),
@@ -441,24 +451,28 @@ class _PulseMetric extends StatelessWidget {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, color: Colors.white.withValues(alpha: .9), size: 20),
+            Icon(icon, color: const Color(0xFFE11D6D), size: 20),
             const SizedBox(width: 8),
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   label,
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: Colors.white.withValues(alpha: .72),
-                        letterSpacing: .7,
-                      ),
+                  style: const TextStyle(
+                    color: Color(0xFF6B7280),
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: .6,
+                  ),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   value,
-                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        color: Colors.white,
-                      ),
+                  style: const TextStyle(
+                    color: Color(0xFF171A1F),
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
               ],
             ),
@@ -479,23 +493,28 @@ class _MobileBillingActions extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Column(
+    return Row(
       children: [
-        _BillingActionTile(
-          icon: Icons.add_rounded,
-          title: 'New bill',
-          subtitle: 'Create a normal bill',
-          color: scheme.primary,
-          onTap: onQuickSale,
+        Expanded(
+          child: _BillingActionTile(
+            icon: Icons.add_rounded,
+            title: 'New bill',
+            subtitle: 'Catalogue billing',
+            color: scheme.primary,
+            onTap: onQuickSale,
+          ),
         ),
-        const SizedBox(height: 10),
-        _BillingActionTile(
-          icon: Icons.bolt_rounded,
-          title: 'Quick sale',
-          subtitle: 'Fast billing in seconds',
-          color: scheme.secondary,
-          onTap: onManualBill,
-        )
+        const SizedBox(width: 10),
+        Expanded(
+          child: _BillingActionTile(
+            icon: Icons.bolt_rounded,
+            title: 'Quick sale',
+            subtitle: 'Manual entry',
+            color: Colors.white,
+            outlined: true,
+            onTap: onManualBill,
+          ),
+        ),
       ],
     );
   }
@@ -508,6 +527,7 @@ class _BillingActionTile extends StatelessWidget {
     required this.subtitle,
     required this.color,
     required this.onTap,
+    this.outlined = false,
   });
 
   final IconData icon;
@@ -515,52 +535,72 @@ class _BillingActionTile extends StatelessWidget {
   final String subtitle;
   final Color color;
   final VoidCallback onTap;
+  final bool outlined;
 
   @override
-  Widget build(BuildContext context) => Material(
-        color: color,
-        borderRadius: BorderRadius.circular(20),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(20),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 11),
-            child: Row(
-              children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: const BoxDecoration(
-                    color: Colors.white,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(icon, color: color),
+  Widget build(BuildContext context) {
+    final accent = Theme.of(context).colorScheme.primary;
+    final fg = outlined ? const Color(0xFF171A1F) : Colors.white;
+    final subFg = outlined
+        ? const Color(0xFF6B7280)
+        : Colors.white.withValues(alpha: .82);
+    return Material(
+      color: color,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: outlined ? Border.all(color: accent.withValues(alpha: .35)) : null,
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: outlined ? const Color(0xFFFDECF3) : Colors.white,
+                  borderRadius: BorderRadius.circular(10),
                 ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(title,
-                          style:
-                              Theme.of(context).textTheme.titleMedium?.copyWith(
-                                    color: Colors.white,
-                                  )),
-                      const SizedBox(height: 3),
-                      Text(subtitle,
-                          style:
-                              Theme.of(context).textTheme.bodySmall?.copyWith(
-                                    color: Colors.white.withValues(alpha: .78),
-                                  )),
-                    ],
-                  ),
+                child: Icon(icon, color: accent, size: 20),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                        color: fg,
+                      ),
+                    ),
+                    Text(
+                      subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w500,
+                        color: subFg,
+                      ),
+                    ),
+                  ],
                 ),
-                const Icon(Icons.chevron_right_rounded, color: Colors.white),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
-      );
+      ),
+    );
+  }
 }
 
 // Kept for the wider dashboard layout variant.

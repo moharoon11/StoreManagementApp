@@ -494,16 +494,9 @@ class _BusinessProfileHero extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            scheme.primary.withValues(alpha: .14),
-            scheme.secondary.withValues(alpha: .08),
-          ],
-        ),
-        borderRadius: BorderRadius.circular(28),
-        border: Border.all(color: scheme.primary.withValues(alpha: .16)),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFECEEF2)),
       ),
       child: Column(
         children: [

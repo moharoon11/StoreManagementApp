@@ -296,13 +296,6 @@ class _InvoiceHistoryViewState extends State<InvoiceHistoryView> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final canvas = Theme.of(context).scaffoldBackgroundColor;
-    final reportAccent = Color.alphaBlend(
-      scheme.primary.withValues(
-        alpha: scheme.brightness == Brightness.dark ? .12 : .045,
-      ),
-      canvas,
-    );
     String date(DateTime value) =>
         '${value.day.toString().padLeft(2, '0')}/${value.month.toString().padLeft(2, '0')}/${value.year}';
     final periodLabel = _isSameDay(_fromDate, _toDate) ? 'Today' : 'Custom';
@@ -468,15 +461,7 @@ class _InvoiceHistoryViewState extends State<InvoiceHistoryView> {
         const SizedBox(height: 16),
         Expanded(
           child: Container(
-            // A low-contrast gradient keeps the report tied to the active
-            // theme while giving the content area a little depth.
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [reportAccent, canvas],
-              ),
-            ),
+            color: const Color(0xFFF8F9FB),
             child: Column(
               children: [
                 Padding(
@@ -879,16 +864,9 @@ class _LedgerHighlight extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [
-            scheme.secondary.withValues(alpha: compact ? .16 : .07),
-            scheme.primary.withValues(alpha: compact ? .08 : .025),
-          ],
-        ),
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(
-          color: scheme.secondary.withValues(alpha: compact ? .18 : .10),
-        ),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFECEEF2)),
       ),
       child: LayoutBuilder(
         builder: (context, constraints) {
