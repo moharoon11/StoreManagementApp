@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../providers/app_provider.dart';
+import '../../widgets/superbill_logo.dart';
 import '../../widgets/workspace_ui.dart';
 import 'forgot_password_view.dart';
 
@@ -432,18 +433,9 @@ class _CompactAuthHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     return Row(
       children: [
-        Container(
-          width: 46,
-          height: 46,
-          decoration: BoxDecoration(
-            color: scheme.primary,
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: const Icon(Icons.auto_graph_rounded, color: Colors.white),
-        ),
+        const SuperBillLogo(size: 46),
         const SizedBox(width: 10),
         Expanded(
           child: Text(

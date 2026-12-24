@@ -15,6 +15,7 @@ import '../views/settings/theme_settings_view.dart';
 import '../views/stock/stock_management_view.dart';
 import '../views/store/store_profile_view.dart';
 import 'cart_checkout.dart';
+import 'superbill_logo.dart';
 import 'ui_breakpoints.dart';
 import 'workspace_ui.dart';
 
@@ -1179,19 +1180,7 @@ class _CompactHeader extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(14, 0, 10, 0),
       child: Row(
         children: [
-          Container(
-            width: 34,
-            height: 34,
-            decoration: BoxDecoration(
-              color: scheme.primary,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Icon(
-              Icons.storefront_rounded,
-              color: scheme.onPrimary,
-              size: 18,
-            ),
-          ),
+          const SuperBillLogo(size: 34),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -1263,19 +1252,7 @@ class _BrandSummary extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        Container(
-          width: 40,
-          height: 40,
-          decoration: BoxDecoration(
-            color: scheme.primary,
-            borderRadius: BorderRadius.circular(11),
-          ),
-          child: const Icon(
-            Icons.storefront_rounded,
-            color: Colors.white,
-            size: 20,
-          ),
-        ),
+        const SuperBillLogo(size: 40),
         const SizedBox(width: 12),
         Expanded(
           child: Column(

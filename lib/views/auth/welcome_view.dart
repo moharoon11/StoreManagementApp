@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../providers/app_provider.dart';
+import '../../widgets/superbill_logo.dart';
 import '../../widgets/workspace_ui.dart';
 
 /// The first screen shown before authentication. It is intentionally built
@@ -26,7 +27,7 @@ class WelcomeView extends StatelessWidget {
                 child: Column(
                   children: [
                     const Spacer(),
-                    _SuperBillMark(color: scheme.primary),
+                    const SuperBillLogo(size: 92, showShadow: true),
                     const SizedBox(height: 28),
                     Text(
                       'SuperBill',
@@ -97,6 +98,8 @@ class WelcomeView extends StatelessWidget {
   }
 }
 
+// Retained for compatibility.
+// ignore: unused_element
 class _SuperBillMark extends StatelessWidget {
   const _SuperBillMark({required this.color});
 

@@ -5,6 +5,7 @@ import 'package:razorpay_flutter/razorpay_flutter.dart';
 import '../../config/api_config.dart';
 import '../../providers/app_provider.dart';
 import '../../services/api_service.dart';
+import '../../widgets/superbill_logo.dart';
 import 'package:provider/provider.dart';
 
 class SubscriptionView extends StatefulWidget {
@@ -362,10 +363,9 @@ class _SubscriptionViewState extends State<SubscriptionView> {
                               child: const Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Icon(Icons.storefront_rounded,
-                                      color: Colors.white, size: 18),
-                                  SizedBox(width: 7),
-                              Text('SUPERBILL',
+                                  SuperBillLogo(size: 20),
+                                  SizedBox(width: 8),
+                                  Text('SUPERBILL',
                                       style: TextStyle(
                                           color: Colors.white,
                                           fontWeight: FontWeight.w800,
