@@ -313,7 +313,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       final items = widget.manualItems ?? const <Map<String, dynamic>>[];
       return items.asMap().entries.map((entry) {
         final item = entry.value;
-        final qty = quantityValue(item['quantity'] ?? item['qty']);
+        final qty = quantityValue(
+          item['displayQuantity'] ?? item['quantity'] ?? item['qty'],
+        );
         final price = (item['rate'] as num?)?.toDouble() ??
             (item['price'] as num?)?.toDouble() ??
             0.0;
@@ -324,6 +326,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           quantity: qty,
           unit: unit,
           price: price,
+          totalOverride: (item['lineTotal'] as num?)?.toDouble(),
         );
       }).toList();
     }
@@ -794,6 +797,7 @@ class _PreviewLine {
     required this.unit,
     required this.price,
     this.productId,
+    this.totalOverride,
   });
 
   final String title;
@@ -801,8 +805,9 @@ class _PreviewLine {
   final String unit;
   final double price;
   final int? productId;
+  final double? totalOverride;
 
-  double get total => quantity * price;
+  double get total => totalOverride ?? (quantity * price);
 }
 
 class _CheckoutDetailsPanel extends StatelessWidget {

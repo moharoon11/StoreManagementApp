@@ -15,10 +15,19 @@ class ManualBillingItemModel {
 
   double get rate => double.tryParse(rateController.text) ?? 0;
   int get quantity => int.tryParse(qtyController.text) ?? 0;
-  double get total => rate * quantity;
+
+  /// Small measure units (ML, Gram) are billed by pack price rather than
+  /// multiplying e.g. 500 ML × ₹20.
+  bool get isPackMeasureUnit => unit == 'ML' || unit == 'Gram';
+
+  double get total => isPackMeasureUnit ? rate : rate * quantity;
+  int get apiQuantity => isPackMeasureUnit ? 1 : quantity;
 
   String formattedProductName() {
     final name = nameController.text.trim();
+    if (isPackMeasureUnit) {
+      return name.isEmpty ? '$quantity $unit' : '$name ($quantity $unit)';
+    }
     if (unit == 'Piece') return name;
     if (name.isEmpty) return unit;
     return '$name ($unit)';
@@ -82,7 +91,9 @@ class _ManualBillingViewState extends State<ManualBillingView> {
           {
             'productName': item.formattedProductName(),
             'rate': item.rate,
-            'quantity': item.quantity,
+            'quantity': item.apiQuantity,
+            'displayQuantity': item.quantity,
+            'lineTotal': item.total,
             'unit': item.unit,
           },
     ];
@@ -410,11 +421,13 @@ class _ManualBillLine extends StatelessWidget {
                       decimal: true,
                     ),
                     style: const TextStyle(fontSize: 14),
-                    decoration: const InputDecoration(
-                      labelText: 'Rate (₹)',
+                    decoration: InputDecoration(
+                      labelText: item.isPackMeasureUnit
+                          ? 'Price (₹)'
+                          : 'Rate (₹)',
                       hintText: '0.00',
                       isDense: true,
-                      contentPadding: EdgeInsets.symmetric(
+                      contentPadding: const EdgeInsets.symmetric(
                         horizontal: 10,
                         vertical: 10,
                       ),

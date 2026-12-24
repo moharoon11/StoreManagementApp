@@ -143,21 +143,14 @@ class _DashboardViewState extends State<DashboardView> {
               const SizedBox(height: 20),
             ],
             if (compact) ...[
-              Align(
-                alignment: Alignment.centerRight,
-                child: IconButton(
-                  onPressed: _isLoading
-                      ? null
-                      : () => _loadDashboard(forceRefresh: true),
-                  tooltip: 'Refresh dashboard',
-                  icon: const Icon(Icons.refresh_rounded),
-                ),
-              ),
               _MobileSalesPulse(
                 sales: todaySales,
                 invoices: todayInvoices,
                 products: totalProducts,
                 salesTrend: salesTrend,
+                onRefresh: _isLoading
+                    ? null
+                    : () => _loadDashboard(forceRefresh: true),
               ),
               const SizedBox(height: 12),
               _MobileBillingActions(
@@ -274,12 +267,14 @@ class _MobileSalesPulse extends StatelessWidget {
     required this.invoices,
     required this.products,
     required this.salesTrend,
+    this.onRefresh,
   });
 
   final dynamic sales;
   final dynamic invoices;
   final dynamic products;
   final List<dynamic> salesTrend;
+  final VoidCallback? onRefresh;
 
   @override
   Widget build(BuildContext context) {
@@ -305,6 +300,22 @@ class _MobileSalesPulse extends StatelessWidget {
                     ),
               ),
               const Spacer(),
+              IconButton(
+                onPressed: onRefresh,
+                tooltip: 'Refresh dashboard',
+                visualDensity: VisualDensity.compact,
+                constraints: const BoxConstraints.tightFor(
+                  width: 30,
+                  height: 30,
+                ),
+                padding: EdgeInsets.zero,
+                icon: Icon(
+                  Icons.refresh_rounded,
+                  size: 18,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(width: 6),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
