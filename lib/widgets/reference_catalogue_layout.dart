@@ -3,16 +3,18 @@ import 'package:flutter/material.dart';
 import '../utils/money_format.dart';
 import '../utils/quantity_utils.dart';
 
-/// Scoped visual tokens matching the clean split-pane catalogue layout.
+/// Backward-compatible color helper that points to the default palette.
+/// Widgets inside `reference_catalogue_layout.dart` read `Theme.of(context)`
+/// directly so live Light / Dark / Warm + Primary / Secondary updates work.
 abstract final class CataloguePalette {
   static const background = Color(0xFFFFFFFF);
   static const divider = Color(0xFFECEEF2);
   static const railItemBg = Color(0xFFF4F5F7);
-  static const railSelectedBg = Color(0xFFF5EEFB);
-  static const accent = Color(0xFFE11D6D);
-  static const accentSoft = Color(0xFFFDECF3);
+  static const railSelectedBg = Color(0xFFEFF6FF);
+  static const accent = Color(0xFF2563EB);
+  static const accentSoft = Color(0xFFEFF6FF);
   static const priceGreen = Color(0xFF1B8A3D);
-  static const imageBorder = Color(0xFFE6E9EE);
+  static const imageBorder = Color(0xFFE2E6EC);
   static const imageBg = Color(0xFFF8F9FB);
   static const textPrimary = Color(0xFF171A1F);
   static const textSecondary = Color(0xFF6B7280);
@@ -159,10 +161,11 @@ class _ReferenceCatalogueLayoutState extends State<ReferenceCatalogueLayout> {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     final showSearch = _searching || widget.searchController.text.isNotEmpty;
 
     return ColoredBox(
-      color: CataloguePalette.background,
+      color: scheme.surface,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -179,7 +182,7 @@ class _ReferenceCatalogueLayoutState extends State<ReferenceCatalogueLayout> {
             },
             actions: widget.headerActions,
           ),
-          const Divider(height: 1, thickness: 1, color: CataloguePalette.divider),
+          Divider(height: 1, thickness: 1, color: scheme.outlineVariant),
           Expanded(
             child: LayoutBuilder(
               builder: (context, constraints) {
@@ -199,10 +202,8 @@ class _ReferenceCatalogueLayoutState extends State<ReferenceCatalogueLayout> {
 
                 Widget gridContent;
                 if (widget.loading) {
-                  gridContent = const Center(
-                    child: CircularProgressIndicator(
-                      color: CataloguePalette.accent,
-                    ),
+                  gridContent = Center(
+                    child: CircularProgressIndicator(color: scheme.primary),
                   );
                 } else if (widget.products.isEmpty) {
                   gridContent = _EmptyCatalogueState(
@@ -229,9 +230,9 @@ class _ReferenceCatalogueLayoutState extends State<ReferenceCatalogueLayout> {
                     ),
                     itemBuilder: (context, index) {
                       if (index == widget.products.length) {
-                        return const Center(
+                        return Center(
                           child: CircularProgressIndicator(
-                            color: CataloguePalette.accent,
+                            color: scheme.primary,
                           ),
                         );
                       }
@@ -243,7 +244,7 @@ class _ReferenceCatalogueLayoutState extends State<ReferenceCatalogueLayout> {
                   );
                   gridContent = widget.onRefresh != null
                       ? RefreshIndicator(
-                          color: CataloguePalette.accent,
+                          color: scheme.primary,
                           onRefresh: widget.onRefresh!,
                           child: grid,
                         )
@@ -265,10 +266,10 @@ class _ReferenceCatalogueLayoutState extends State<ReferenceCatalogueLayout> {
                             onSelect: widget.onSelectCategory,
                           ),
                         ),
-                        const VerticalDivider(
+                        VerticalDivider(
                           width: 1,
                           thickness: 1,
-                          color: CataloguePalette.divider,
+                          color: scheme.outlineVariant,
                         ),
                         Expanded(
                           child: Column(
@@ -334,20 +335,21 @@ class _CatalogueHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     if (searching) {
       return Container(
         height: 54,
-        color: CataloguePalette.background,
+        color: scheme.surface,
         padding: const EdgeInsets.symmetric(horizontal: 6),
         child: Row(
           children: [
             IconButton(
               onPressed: onCloseSearch,
               tooltip: 'Close search',
-              icon: const Icon(
+              icon: Icon(
                 Icons.arrow_back_ios_new_rounded,
                 size: 19,
-                color: CataloguePalette.textPrimary,
+                color: scheme.onSurface,
               ),
             ),
             Expanded(
@@ -358,19 +360,19 @@ class _CatalogueHeader extends StatelessWidget {
                   focusNode: searchFocus,
                   onChanged: onSearchChanged,
                   textInputAction: TextInputAction.search,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w500,
-                    color: CataloguePalette.textPrimary,
+                    color: scheme.onSurface,
                   ),
                   decoration: InputDecoration(
                     hintText: 'Search products',
-                    hintStyle: const TextStyle(
+                    hintStyle: TextStyle(
                       fontSize: 14,
-                      color: CataloguePalette.textSecondary,
+                      color: scheme.onSurfaceVariant,
                     ),
                     filled: true,
-                    fillColor: CataloguePalette.railItemBg,
+                    fillColor: scheme.surfaceContainer,
                     isDense: true,
                     contentPadding: const EdgeInsets.symmetric(
                       horizontal: 14,
@@ -386,8 +388,8 @@ class _CatalogueHeader extends StatelessWidget {
                     ),
                     focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
-                      borderSide: const BorderSide(
-                        color: CataloguePalette.accent,
+                      borderSide: BorderSide(
+                        color: scheme.primary,
                         width: 1.2,
                       ),
                     ),
@@ -398,10 +400,10 @@ class _CatalogueHeader extends StatelessWidget {
                               searchController.clear();
                               onSearchChanged('');
                             },
-                            icon: const Icon(
+                            icon: Icon(
                               Icons.close_rounded,
                               size: 18,
-                              color: CataloguePalette.textSecondary,
+                              color: scheme.onSurfaceVariant,
                             ),
                           ),
                   ),
@@ -416,7 +418,7 @@ class _CatalogueHeader extends StatelessWidget {
 
     return Container(
       height: 54,
-      color: CataloguePalette.background,
+      color: scheme.surface,
       padding: const EdgeInsets.fromLTRB(16, 0, 6, 0),
       child: Row(
         children: [
@@ -425,11 +427,11 @@ class _CatalogueHeader extends StatelessWidget {
               title,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.w700,
                 letterSpacing: -0.2,
-                color: CataloguePalette.textPrimary,
+                color: scheme.onSurface,
               ),
             ),
           ),
@@ -437,10 +439,10 @@ class _CatalogueHeader extends StatelessWidget {
           IconButton(
             onPressed: onOpenSearch,
             tooltip: 'Search',
-            icon: const Icon(
+            icon: Icon(
               Icons.search_rounded,
               size: 24,
-              color: CataloguePalette.textPrimary,
+              color: scheme.onSurface,
             ),
           ),
         ],
@@ -466,11 +468,12 @@ class _CategoryRail extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     final total = categories.length + (showAllOption ? 1 : 0);
     final boxSize = compact ? 50.0 : 58.0;
 
     return ColoredBox(
-      color: CataloguePalette.background,
+      color: scheme.surface,
       child: ListView.builder(
         padding: const EdgeInsets.symmetric(vertical: 8),
         itemCount: total,
@@ -497,7 +500,7 @@ class _CategoryRail extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
                   decoration: BoxDecoration(
                     color: selected
-                        ? CataloguePalette.railSelectedBg
+                        ? scheme.primaryContainer
                         : Colors.transparent,
                     borderRadius: BorderRadius.circular(14),
                   ),
@@ -510,8 +513,8 @@ class _CategoryRail extends StatelessWidget {
                         clipBehavior: Clip.antiAlias,
                         decoration: BoxDecoration(
                           color: selected
-                              ? Colors.white
-                              : CataloguePalette.railItemBg,
+                              ? scheme.surface
+                              : scheme.surfaceContainer,
                           borderRadius: BorderRadius.circular(14),
                         ),
                         child: isAll
@@ -519,8 +522,8 @@ class _CategoryRail extends StatelessWidget {
                                 Icons.grid_view_rounded,
                                 size: compact ? 24 : 26,
                                 color: selected
-                                    ? CataloguePalette.accent
-                                    : CataloguePalette.textSecondary,
+                                    ? scheme.primary
+                                    : scheme.onSurfaceVariant,
                               )
                             : imageUrl.isNotEmpty
                                 ? Image.network(
@@ -530,16 +533,16 @@ class _CategoryRail extends StatelessWidget {
                                       Icons.category_outlined,
                                       size: compact ? 22 : 24,
                                       color: selected
-                                          ? CataloguePalette.accent
-                                          : CataloguePalette.textSecondary,
+                                          ? scheme.primary
+                                          : scheme.onSurfaceVariant,
                                     ),
                                   )
                                 : Icon(
                                     Icons.category_outlined,
                                     size: compact ? 22 : 24,
                                     color: selected
-                                        ? CataloguePalette.accent
-                                        : CataloguePalette.textSecondary,
+                                        ? scheme.primary
+                                        : scheme.onSurfaceVariant,
                                   ),
                       ),
                       const SizedBox(height: 5),
@@ -553,9 +556,7 @@ class _CategoryRail extends StatelessWidget {
                           height: 1.2,
                           fontWeight:
                               selected ? FontWeight.w700 : FontWeight.w500,
-                          color: selected
-                              ? CataloguePalette.accent
-                              : CataloguePalette.textPrimary,
+                          color: selected ? scheme.primary : scheme.onSurface,
                         ),
                       ),
                     ],
@@ -568,9 +569,9 @@ class _CategoryRail extends StatelessWidget {
                     bottom: 14,
                     child: Container(
                       width: 3.5,
-                      decoration: const BoxDecoration(
-                        color: CataloguePalette.accent,
-                        borderRadius: BorderRadius.horizontal(
+                      decoration: BoxDecoration(
+                        color: scheme.primary,
+                        borderRadius: const BorderRadius.horizontal(
                           left: Radius.circular(4),
                         ),
                       ),
@@ -585,8 +586,7 @@ class _CategoryRail extends StatelessWidget {
   }
 }
 
-/// Unified product card matching the screenshot layout across Sell, Products,
-/// and Categories. Contains only real product data (no offers, ads, or ratings).
+/// Unified product card used across Sell, Products, and Categories.
 class CatalogueProductCard extends StatelessWidget {
   const CatalogueProductCard({
     super.key,
@@ -613,6 +613,7 @@ class CatalogueProductCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     final imageUrl = (product['imageUrl'] ?? '').toString();
     final name = (product['name'] ?? '').toString();
     final price = formatMoney(product['sellingPrice']);
@@ -631,9 +632,9 @@ class CatalogueProductCard extends StatelessWidget {
             child: Container(
               width: double.infinity,
               decoration: BoxDecoration(
-                color: CataloguePalette.imageBg,
+                color: scheme.surfaceContainerLow,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: CataloguePalette.imageBorder),
+                border: Border.all(color: scheme.outline),
               ),
               child: Stack(
                 fit: StackFit.expand,
@@ -641,12 +642,13 @@ class CatalogueProductCard extends StatelessWidget {
                   ClipRRect(
                     borderRadius: BorderRadius.circular(11),
                     child: imageUrl.isEmpty
-                        ? const _ProductPlaceholder()
+                        ? _ProductPlaceholder(color: scheme.onSurfaceVariant)
                         : Image.network(
                             imageUrl,
                             fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) =>
-                                const _ProductPlaceholder(),
+                            errorBuilder: (_, __, ___) => _ProductPlaceholder(
+                              color: scheme.onSurfaceVariant,
+                            ),
                           ),
                   ),
                   if (onToggleFavourite != null)
@@ -654,7 +656,7 @@ class CatalogueProductCard extends StatelessWidget {
                       top: 4,
                       right: 4,
                       child: Material(
-                        color: Colors.white.withValues(alpha: 0.9),
+                        color: scheme.surface.withValues(alpha: 0.92),
                         shape: const CircleBorder(),
                         child: InkWell(
                           customBorder: const CircleBorder(),
@@ -667,8 +669,8 @@ class CatalogueProductCard extends StatelessWidget {
                                   : Icons.favorite_border_rounded,
                               size: 16,
                               color: (isFavourite ?? false)
-                                  ? CataloguePalette.accent
-                                  : CataloguePalette.textSecondary,
+                                  ? scheme.primary
+                                  : scheme.onSurfaceVariant,
                             ),
                           ),
                         ),
@@ -698,21 +700,21 @@ class CatalogueProductCard extends StatelessWidget {
                         width: 32,
                         height: 32,
                         decoration: BoxDecoration(
-                          color: Colors.white,
+                          color: scheme.surface,
                           borderRadius: BorderRadius.circular(9),
-                          border: Border.all(color: CataloguePalette.imageBorder),
+                          border: Border.all(color: scheme.outline),
                           boxShadow: [
                             BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.06),
+                              color: Colors.black.withValues(alpha: 0.08),
                               blurRadius: 6,
                               offset: const Offset(0, 2),
                             ),
                           ],
                         ),
-                        child: const Icon(
+                        child: Icon(
                           Icons.edit_outlined,
                           size: 16,
-                          color: CataloguePalette.accent,
+                          color: scheme.primary,
                         ),
                       ),
                     ),
@@ -724,15 +726,15 @@ class CatalogueProductCard extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
             decoration: BoxDecoration(
-              color: CataloguePalette.priceGreen,
+              color: scheme.secondary,
               borderRadius: BorderRadius.circular(6),
             ),
             child: Text(
               '₹$price',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                color: Colors.white,
+              style: TextStyle(
+                color: scheme.onSecondary,
                 fontSize: 12.5,
                 fontWeight: FontWeight.w800,
                 height: 1.15,
@@ -744,8 +746,8 @@ class CatalogueProductCard extends StatelessWidget {
             name,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              color: CataloguePalette.textPrimary,
+            style: TextStyle(
+              color: scheme.onSurface,
               fontSize: 12.5,
               fontWeight: FontWeight.w600,
               height: 1.22,
@@ -758,8 +760,8 @@ class CatalogueProductCard extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
               color: !inStock || stock <= 5
-                  ? CataloguePalette.danger
-                  : CataloguePalette.textSecondary,
+                  ? scheme.error
+                  : scheme.onSurfaceVariant,
               fontSize: 11,
               fontWeight: FontWeight.w500,
               height: 1.15,
@@ -772,15 +774,17 @@ class CatalogueProductCard extends StatelessWidget {
 }
 
 class _ProductPlaceholder extends StatelessWidget {
-  const _ProductPlaceholder();
+  const _ProductPlaceholder({required this.color});
+
+  final Color color;
 
   @override
   Widget build(BuildContext context) {
-    return const Center(
+    return Center(
       child: Icon(
         Icons.inventory_2_outlined,
         size: 30,
-        color: Color(0xFFB7C0CC),
+        color: color.withValues(alpha: 0.4),
       ),
     );
   }
@@ -797,8 +801,9 @@ class _AddIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Material(
-      color: Colors.white,
+      color: scheme.surface,
       borderRadius: BorderRadius.circular(9),
       elevation: enabled ? 1.5 : 0,
       shadowColor: Colors.black.withValues(alpha: 0.14),
@@ -812,8 +817,8 @@ class _AddIconButton extends StatelessWidget {
             borderRadius: BorderRadius.circular(9),
             border: Border.all(
               color: enabled
-                  ? CataloguePalette.accent.withValues(alpha: 0.72)
-                  : CataloguePalette.imageBorder,
+                  ? scheme.primary.withValues(alpha: 0.78)
+                  : scheme.outline,
               width: 1.3,
             ),
           ),
@@ -821,8 +826,8 @@ class _AddIconButton extends StatelessWidget {
             Icons.add_rounded,
             size: 20,
             color: enabled
-                ? CataloguePalette.accent
-                : const Color(0xFFB7C0CC),
+                ? scheme.primary
+                : scheme.onSurfaceVariant.withValues(alpha: 0.4),
           ),
         ),
       ),
@@ -845,11 +850,12 @@ class _QuantityStepperPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Material(
-      color: CataloguePalette.accent,
+      color: scheme.primary,
       borderRadius: BorderRadius.circular(9),
       elevation: 2,
-      shadowColor: CataloguePalette.accent.withValues(alpha: 0.3),
+      shadowColor: scheme.primary.withValues(alpha: 0.3),
       child: SizedBox(
         height: 32,
         child: Row(
@@ -860,12 +866,12 @@ class _QuantityStepperPill extends StatelessWidget {
               borderRadius: const BorderRadius.horizontal(
                 left: Radius.circular(9),
               ),
-              child: const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 7, vertical: 6),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 6),
                 child: Icon(
                   Icons.remove_rounded,
                   size: 16,
-                  color: Colors.white,
+                  color: scheme.onPrimary,
                 ),
               ),
             ),
@@ -878,8 +884,8 @@ class _QuantityStepperPill extends StatelessWidget {
                   child: Text(
                     formatQuantity(quantity),
                     textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      color: Colors.white,
+                    style: TextStyle(
+                      color: scheme.onPrimary,
                       fontSize: 12,
                       fontWeight: FontWeight.w800,
                     ),
@@ -898,8 +904,8 @@ class _QuantityStepperPill extends StatelessWidget {
                   Icons.add_rounded,
                   size: 16,
                   color: onIncrease != null
-                      ? Colors.white
-                      : Colors.white.withValues(alpha: 0.45),
+                      ? scheme.onPrimary
+                      : scheme.onPrimary.withValues(alpha: 0.45),
                 ),
               ),
             ),
@@ -910,7 +916,7 @@ class _QuantityStepperPill extends StatelessWidget {
   }
 }
 
-/// Floating bottom cart bar styled after the screenshot (without offer text).
+/// Floating bottom cart bar matching the active theme.
 class CatalogueCartBar extends StatelessWidget {
   const CatalogueCartBar({
     super.key,
@@ -927,15 +933,16 @@ class CatalogueCartBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Container(
-      padding: const EdgeInsets.fromLTRB(6, 6, 6, 6),
+      padding: const EdgeInsets.all(6),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: scheme.surface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: CataloguePalette.divider),
+        border: Border.all(color: scheme.outlineVariant),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.12),
+            color: Colors.black.withValues(alpha: 0.14),
             blurRadius: 18,
             offset: const Offset(0, 6),
           ),
@@ -948,34 +955,28 @@ class CatalogueCartBar extends StatelessWidget {
               onPressed: onClear,
               tooltip: 'Clear cart',
               visualDensity: VisualDensity.compact,
-              icon: const Icon(
+              icon: Icon(
                 Icons.delete_outline_rounded,
                 size: 20,
-                color: CataloguePalette.textSecondary,
+                color: scheme.onSurfaceVariant,
               ),
             )
           else
             const SizedBox(width: 10),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  '₹${formatMoney(total)}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w800,
-                    color: CataloguePalette.textPrimary,
-                  ),
-                ),
-              ],
+            child: Text(
+              '₹${formatMoney(total)}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+                color: scheme.onSurface,
+              ),
             ),
           ),
           Material(
-            color: CataloguePalette.accent,
+            color: scheme.primary,
             borderRadius: BorderRadius.circular(12),
             child: InkWell(
               onTap: onOpenCart,
@@ -988,16 +989,16 @@ class CatalogueCartBar extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.shopping_cart_outlined,
                       size: 18,
-                      color: Colors.white,
+                      color: scheme.onPrimary,
                     ),
                     const SizedBox(width: 6),
-                    const Text(
+                    Text(
                       'Cart',
                       style: TextStyle(
-                        color: Colors.white,
+                        color: scheme.onPrimary,
                         fontSize: 14,
                         fontWeight: FontWeight.w700,
                       ),
@@ -1008,14 +1009,14 @@ class CatalogueCartBar extends StatelessWidget {
                       height: 22,
                       padding: const EdgeInsets.symmetric(horizontal: 5),
                       alignment: Alignment.center,
-                      decoration: const BoxDecoration(
-                        color: Colors.white,
+                      decoration: BoxDecoration(
+                        color: scheme.onPrimary,
                         shape: BoxShape.circle,
                       ),
                       child: Text(
                         formatQuantity(itemCount),
-                        style: const TextStyle(
-                          color: CataloguePalette.accent,
+                        style: TextStyle(
+                          color: scheme.primary,
                           fontSize: 11.5,
                           fontWeight: FontWeight.w800,
                         ),
@@ -1043,21 +1044,26 @@ class _EmptyCatalogueState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 36, color: const Color(0xFFB7C0CC)),
+            Icon(
+              icon,
+              size: 36,
+              color: scheme.onSurfaceVariant.withValues(alpha: 0.45),
+            ),
             const SizedBox(height: 10),
             Text(
               message,
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w600,
-                color: CataloguePalette.textSecondary,
+                color: scheme.onSurfaceVariant,
               ),
             ),
           ],
@@ -1067,9 +1073,8 @@ class _EmptyCatalogueState extends StatelessWidget {
   }
 }
 
-/// Compact horizontal filter strip matching the screenshot, exposing only the
-/// real filters supported by `GET /api/products` (`SortByMostSold`,
-/// `IsFavourite`, `MinPrice`, `MaxPrice`).
+/// Compact horizontal filter strip exposing only real `GET /api/products`
+/// filters (`SortByMostSold`, `IsFavourite`, `MinPrice`, `MaxPrice`).
 class _CatalogueFilterBar extends StatelessWidget {
   const _CatalogueFilterBar({
     required this.filter,
@@ -1083,7 +1088,7 @@ class _CatalogueFilterBar extends StatelessWidget {
     final result = await showModalBottomSheet<CatalogueFilter>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -1096,9 +1101,10 @@ class _CatalogueFilterBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Container(
       height: 50,
-      color: CataloguePalette.background,
+      color: scheme.surface,
       child: ListView(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
@@ -1158,9 +1164,10 @@ class _FilterIconChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     final active = activeCount > 0;
     return Material(
-      color: active ? CataloguePalette.accentSoft : Colors.white,
+      color: active ? scheme.primaryContainer : scheme.surface,
       borderRadius: BorderRadius.circular(10),
       child: InkWell(
         onTap: onTap,
@@ -1171,9 +1178,7 @@ class _FilterIconChip extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(10),
             border: Border.all(
-              color: active
-                  ? CataloguePalette.accent
-                  : CataloguePalette.imageBorder,
+              color: active ? scheme.primary : scheme.outline,
             ),
           ),
           child: Row(
@@ -1182,9 +1187,7 @@ class _FilterIconChip extends StatelessWidget {
               Icon(
                 Icons.tune_rounded,
                 size: 18,
-                color: active
-                    ? CataloguePalette.accent
-                    : CataloguePalette.textPrimary,
+                color: active ? scheme.primary : scheme.onSurface,
               ),
               if (active) ...[
                 const SizedBox(width: 4),
@@ -1193,14 +1196,14 @@ class _FilterIconChip extends StatelessWidget {
                   height: 16,
                   padding: const EdgeInsets.symmetric(horizontal: 4),
                   alignment: Alignment.center,
-                  decoration: const BoxDecoration(
-                    color: CataloguePalette.accent,
+                  decoration: BoxDecoration(
+                    color: scheme.primary,
                     shape: BoxShape.circle,
                   ),
                   child: Text(
                     '$activeCount',
-                    style: const TextStyle(
-                      color: Colors.white,
+                    style: TextStyle(
+                      color: scheme.onPrimary,
                       fontSize: 10,
                       fontWeight: FontWeight.w800,
                     ),
@@ -1232,9 +1235,10 @@ class _FilterPillChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fg = selected ? CataloguePalette.accent : CataloguePalette.textPrimary;
+    final scheme = Theme.of(context).colorScheme;
+    final fg = selected ? scheme.primary : scheme.onSurface;
     return Material(
-      color: selected ? CataloguePalette.accentSoft : Colors.white,
+      color: selected ? scheme.primaryContainer : scheme.surface,
       borderRadius: BorderRadius.circular(10),
       child: InkWell(
         onTap: onTap,
@@ -1245,9 +1249,7 @@ class _FilterPillChip extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(10),
             border: Border.all(
-              color: selected
-                  ? CataloguePalette.accent
-                  : CataloguePalette.imageBorder,
+              color: selected ? scheme.primary : scheme.outline,
             ),
           ),
           child: Row(
@@ -1353,6 +1355,7 @@ class _CatalogueFilterSheetState extends State<_CatalogueFilterSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
     return SafeArea(
       top: false,
@@ -1365,13 +1368,13 @@ class _CatalogueFilterSheetState extends State<_CatalogueFilterSheet> {
             children: [
               Row(
                 children: [
-                  const Expanded(
+                  Expanded(
                     child: Text(
                       'Filters',
                       style: TextStyle(
                         fontSize: 17,
                         fontWeight: FontWeight.w700,
-                        color: CataloguePalette.textPrimary,
+                        color: scheme.onSurface,
                       ),
                     ),
                   ),
@@ -1385,23 +1388,17 @@ class _CatalogueFilterSheetState extends State<_CatalogueFilterSheet> {
                         _errorText = null;
                       });
                     },
-                    child: const Text(
-                      'Reset',
-                      style: TextStyle(
-                        color: CataloguePalette.accent,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
+                    child: const Text('Reset'),
                   ),
                 ],
               ),
-              const Divider(height: 16, color: CataloguePalette.divider),
-              const Text(
+              Divider(height: 16, color: scheme.outlineVariant),
+              Text(
                 'Sort by',
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
-                  color: CataloguePalette.textPrimary,
+                  color: scheme.onSurface,
                 ),
               ),
               const SizedBox(height: 8),
@@ -1423,25 +1420,24 @@ class _CatalogueFilterSheetState extends State<_CatalogueFilterSheet> {
               const SizedBox(height: 16),
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
-                activeTrackColor: CataloguePalette.accent,
-                title: const Text(
+                title: Text(
                   'Favourites only',
                   style: TextStyle(
                     fontSize: 13.5,
                     fontWeight: FontWeight.w600,
-                    color: CataloguePalette.textPrimary,
+                    color: scheme.onSurface,
                   ),
                 ),
                 value: _favouritesOnly,
                 onChanged: (value) => setState(() => _favouritesOnly = value),
               ),
               const SizedBox(height: 10),
-              const Text(
+              Text(
                 'Price range (₹)',
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
-                  color: CataloguePalette.textPrimary,
+                  color: scheme.onSurface,
                 ),
               ),
               const SizedBox(height: 8),
@@ -1455,27 +1451,17 @@ class _CatalogueFilterSheetState extends State<_CatalogueFilterSheet> {
                       onChanged: (_) {
                         if (_errorText != null) setState(() => _errorText = null);
                       },
-                      decoration: InputDecoration(
+                      decoration: const InputDecoration(
                         hintText: 'Min ₹',
                         isDense: true,
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 11,
-                        ),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10),
-                          borderSide: const BorderSide(
-                            color: CataloguePalette.imageBorder,
-                          ),
-                        ),
                       ),
                     ),
                   ),
-                  const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 10),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
                     child: Text(
                       '–',
-                      style: TextStyle(color: CataloguePalette.textSecondary),
+                      style: TextStyle(color: scheme.onSurfaceVariant),
                     ),
                   ),
                   Expanded(
@@ -1486,19 +1472,9 @@ class _CatalogueFilterSheetState extends State<_CatalogueFilterSheet> {
                       onChanged: (_) {
                         if (_errorText != null) setState(() => _errorText = null);
                       },
-                      decoration: InputDecoration(
+                      decoration: const InputDecoration(
                         hintText: 'Max ₹',
                         isDense: true,
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 11,
-                        ),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10),
-                          borderSide: const BorderSide(
-                            color: CataloguePalette.imageBorder,
-                          ),
-                        ),
                       ),
                     ),
                   ),
@@ -1508,9 +1484,9 @@ class _CatalogueFilterSheetState extends State<_CatalogueFilterSheet> {
                 const SizedBox(height: 8),
                 Text(
                   _errorText!,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
-                    color: CataloguePalette.danger,
+                    color: scheme.error,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -1518,18 +1494,7 @@ class _CatalogueFilterSheetState extends State<_CatalogueFilterSheet> {
               const SizedBox(height: 18),
               FilledButton(
                 onPressed: _apply,
-                style: FilledButton.styleFrom(
-                  backgroundColor: CataloguePalette.accent,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  padding: const EdgeInsets.symmetric(vertical: 13),
-                ),
-                child: const Text(
-                  'Apply filters',
-                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
-                ),
+                child: const Text('Apply filters'),
               ),
             ],
           ),

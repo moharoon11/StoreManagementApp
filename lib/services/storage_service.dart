@@ -20,6 +20,9 @@ class StorageService {
   static const String _keyDeviceId = 'device_id';
   static const String _keyInvoiceDiscounts = 'invoice_discounts';
   static const String _keyApiCache = 'api_cache';
+  static const String _keyThemeStyle = 'theme_style';
+  static const String _keyPrimaryColor = 'theme_primary_color';
+  static const String _keySecondaryColor = 'theme_secondary_color';
 
   static Future<void> saveAuthData(
       {required String token,
@@ -113,6 +116,7 @@ class StorageService {
     required bool hasSubscriptionAccess,
     required String storeName,
     required String storeLogoUrl,
+    String storePhone = '',
     required int selectedNavIndex,
   }) async {
     final prefs = await SharedPreferences.getInstance();
@@ -123,6 +127,7 @@ class StorageService {
         'hasSubscriptionAccess': hasSubscriptionAccess,
         'storeName': storeName,
         'storeLogoUrl': storeLogoUrl,
+        'storePhone': storePhone,
         'selectedNavIndex': selectedNavIndex,
       }),
     );
@@ -335,6 +340,26 @@ class StorageService {
     } catch (_) {
       await prefs.remove(key);
     }
+  }
+
+  static Future<Map<String, dynamic>> getThemePreferences() async {
+    final prefs = await SharedPreferences.getInstance();
+    return {
+      'style': prefs.getString(_keyThemeStyle),
+      'primaryColor': prefs.getInt(_keyPrimaryColor),
+      'secondaryColor': prefs.getInt(_keySecondaryColor),
+    };
+  }
+
+  static Future<void> saveThemePreferences({
+    required String style,
+    required int primaryColor,
+    required int secondaryColor,
+  }) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_keyThemeStyle, style);
+    await prefs.setInt(_keyPrimaryColor, primaryColor);
+    await prefs.setInt(_keySecondaryColor, secondaryColor);
   }
 
   static Future<void> clearAuthData() async {

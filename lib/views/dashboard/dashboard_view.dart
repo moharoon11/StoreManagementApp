@@ -283,13 +283,14 @@ class _MobileSalesPulse extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: scheme.surface,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFECEEF2)),
+        border: Border.all(color: scheme.outlineVariant),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -299,7 +300,7 @@ class _MobileSalesPulse extends StatelessWidget {
               Text(
                 "TODAY'S SALES",
                 style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      color: const Color(0xFF6B7280),
+                      color: scheme.onSurfaceVariant,
                       letterSpacing: 1.0,
                     ),
               ),
@@ -307,13 +308,13 @@ class _MobileSalesPulse extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF1B8A3D),
+                  color: scheme.secondary,
                   borderRadius: BorderRadius.circular(6),
                 ),
-                child: const Text(
+                child: Text(
                   'LIVE',
                   style: TextStyle(
-                    color: Colors.white,
+                    color: scheme.onSecondary,
                     fontSize: 10,
                     fontWeight: FontWeight.w800,
                     letterSpacing: 0.6,
@@ -326,14 +327,14 @@ class _MobileSalesPulse extends StatelessWidget {
           Text(
             '₹$sales',
             style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                  color: const Color(0xFF171A1F),
+                  color: scheme.onSurface,
                   fontWeight: FontWeight.w800,
                 ),
           ),
           const SizedBox(height: 12),
           _MobileSalesChart(salesTrend: salesTrend),
           const SizedBox(height: 12),
-          const Divider(height: 1, color: Color(0xFFECEEF2)),
+          Divider(height: 1, color: scheme.outlineVariant),
           const SizedBox(height: 10),
           Row(
             children: [
@@ -345,7 +346,7 @@ class _MobileSalesPulse extends StatelessWidget {
               Container(
                 width: 1,
                 height: 36,
-                color: const Color(0xFFECEEF2),
+                color: scheme.outlineVariant,
               ),
               _PulseMetric(
                 icon: Icons.inventory_2_outlined,
@@ -447,38 +448,41 @@ class _PulseMetric extends StatelessWidget {
   final String value;
 
   @override
-  Widget build(BuildContext context) => Expanded(
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon, color: const Color(0xFFE11D6D), size: 20),
-            const SizedBox(width: 8),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  label,
-                  style: const TextStyle(
-                    color: Color(0xFF6B7280),
-                    fontSize: 10,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: .6,
-                  ),
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Expanded(
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(icon, color: scheme.primary, size: 20),
+          const SizedBox(width: 8),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                style: TextStyle(
+                  color: scheme.onSurfaceVariant,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: .6,
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  value,
-                  style: const TextStyle(
-                    color: Color(0xFF171A1F),
-                    fontSize: 17,
-                    fontWeight: FontWeight.w800,
-                  ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                value,
+                style: TextStyle(
+                  color: scheme.onSurface,
+                  fontSize: 17,
+                  fontWeight: FontWeight.w800,
                 ),
-              ],
-            ),
-          ],
-        ),
-      );
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _MobileBillingActions extends StatelessWidget {
@@ -510,7 +514,7 @@ class _MobileBillingActions extends StatelessWidget {
             icon: Icons.bolt_rounded,
             title: 'Quick sale',
             subtitle: 'Manual entry',
-            color: Colors.white,
+            color: scheme.surface,
             outlined: true,
             onTap: onManualBill,
           ),
@@ -539,11 +543,12 @@ class _BillingActionTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = Theme.of(context).colorScheme.primary;
-    final fg = outlined ? const Color(0xFF171A1F) : Colors.white;
+    final scheme = Theme.of(context).colorScheme;
+    final accent = scheme.primary;
+    final fg = outlined ? scheme.onSurface : scheme.onPrimary;
     final subFg = outlined
-        ? const Color(0xFF6B7280)
-        : Colors.white.withValues(alpha: .82);
+        ? scheme.onSurfaceVariant
+        : scheme.onPrimary.withValues(alpha: .82);
     return Material(
       color: color,
       borderRadius: BorderRadius.circular(14),
@@ -562,7 +567,7 @@ class _BillingActionTile extends StatelessWidget {
                 width: 34,
                 height: 34,
                 decoration: BoxDecoration(
-                  color: outlined ? const Color(0xFFFDECF3) : Colors.white,
+                  color: outlined ? scheme.primaryContainer : scheme.onPrimary,
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Icon(icon, color: accent, size: 20),

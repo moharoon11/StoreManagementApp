@@ -11,6 +11,7 @@ import '../views/invoices/customer_credit_invoices_view.dart';
 import '../views/payments/payment_transactions_view.dart';
 import '../views/products/products_view.dart';
 import '../views/reports/sales_reports_view.dart';
+import '../views/settings/theme_settings_view.dart';
 import '../views/stock/stock_management_view.dart';
 import '../views/store/store_profile_view.dart';
 import 'cart_checkout.dart';
@@ -23,28 +24,28 @@ const _navItems = <_Destination>[
     subtitle: 'Overview & quick actions',
     icon: Icons.home_outlined,
     selectedIcon: Icons.home_rounded,
-    accent: Color(0xFFE11D6D),
+    accent: Color(0xFF2563EB),
   ),
   _Destination(
     title: 'Sell',
     subtitle: 'Fast billing & checkout',
     icon: Icons.point_of_sale_outlined,
     selectedIcon: Icons.point_of_sale_rounded,
-    accent: Color(0xFFE11D6D),
+    accent: Color(0xFF2563EB),
   ),
   _Destination(
     title: 'Products',
     subtitle: 'Items & pricing',
     icon: Icons.inventory_2_outlined,
     selectedIcon: Icons.inventory_2_rounded,
-    accent: Color(0xFF7C3AED),
+    accent: Color(0xFF6D28D9),
   ),
   _Destination(
     title: 'Categories',
     subtitle: 'Organise products',
     icon: Icons.account_tree_outlined,
     selectedIcon: Icons.account_tree_rounded,
-    accent: Color(0xFF7C3AED),
+    accent: Color(0xFF6D28D9),
   ),
   _Destination(
     title: 'Invoices',
@@ -72,28 +73,28 @@ const _navItems = <_Destination>[
     subtitle: 'Inventory updates',
     icon: Icons.warehouse_outlined,
     selectedIcon: Icons.warehouse_rounded,
-    accent: Color(0xFF4B5563),
+    accent: Color(0xFF475569),
   ),
   _Destination(
     title: 'Insights',
     subtitle: 'Sales reports',
     icon: Icons.auto_graph_outlined,
     selectedIcon: Icons.auto_graph_rounded,
-    accent: Color(0xFFE11D6D),
+    accent: Color(0xFF2563EB),
   ),
   _Destination(
     title: 'Business',
     subtitle: 'Store profile',
     icon: Icons.storefront_outlined,
     selectedIcon: Icons.storefront_rounded,
-    accent: Color(0xFF4B5563),
+    accent: Color(0xFF475569),
   ),
   _Destination(
     title: 'More',
     subtitle: 'All store tools',
     icon: Icons.dashboard_customize_outlined,
     selectedIcon: Icons.dashboard_customize_rounded,
-    accent: Color(0xFFE11D6D),
+    accent: Color(0xFF2563EB),
   ),
 ];
 
@@ -131,9 +132,10 @@ class ResponsiveLayout extends StatelessWidget {
       child: _views[provider.selectedNavIndex],
     );
 
+    final scheme = Theme.of(context).colorScheme;
     return Scaffold(
       backgroundColor: hasOwnFullWidthHeader
-          ? Colors.white
+          ? scheme.surface
           : Theme.of(context).scaffoldBackgroundColor,
       body: isFullScreenReport
           ? const InvoiceHistoryView(fullScreen: true)
@@ -270,6 +272,29 @@ class ResponsiveLayout extends StatelessWidget {
 class _MoreWorkspaceView extends StatelessWidget {
   const _MoreWorkspaceView();
 
+  void _openSettingsDrawer(BuildContext context) {
+    showGeneralDialog<void>(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: 'Close settings',
+      barrierColor: Colors.black.withValues(alpha: 0.42),
+      transitionDuration: const Duration(milliseconds: 240),
+      pageBuilder: (dialogContext, _, __) => Align(
+        alignment: Alignment.centerRight,
+        child: _MoreSettingsDrawer(parentContext: context),
+      ),
+      transitionBuilder: (_, animation, __, child) {
+        final offset = Tween<Offset>(
+          begin: const Offset(1, 0),
+          end: Offset.zero,
+        ).animate(
+          CurvedAnimation(parent: animation, curve: Curves.easeOutCubic),
+        );
+        return SlideTransition(position: offset, child: child);
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<AppProvider>();
@@ -281,26 +306,40 @@ class _MoreWorkspaceView extends StatelessWidget {
         : provider.storeName.trim();
 
     return ColoredBox(
-      color: const Color(0xFFF8F9FB),
+      color: Theme.of(context).scaffoldBackgroundColor,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Container(
             height: 54,
-            color: Colors.white,
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            alignment: Alignment.centerLeft,
-            child: const Text(
-              'More',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w700,
-                letterSpacing: -0.2,
-                color: Color(0xFF171A1F),
-              ),
+            color: scheme.surface,
+            padding: const EdgeInsets.fromLTRB(16, 0, 8, 0),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'More',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -0.2,
+                      color: scheme.onSurface,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Settings',
+                  onPressed: () => _openSettingsDrawer(context),
+                  icon: Icon(
+                    Icons.settings_outlined,
+                    size: 23,
+                    color: scheme.onSurface,
+                  ),
+                ),
+              ],
             ),
           ),
-          const Divider(height: 1, thickness: 1, color: Color(0xFFECEEF2)),
+          Divider(height: 1, thickness: 1, color: scheme.outlineVariant),
           Expanded(
             child: ListView(
               padding: const EdgeInsets.fromLTRB(14, 14, 14, 24),
@@ -337,7 +376,7 @@ class _MoreWorkspaceView extends StatelessWidget {
                 ),
                 const SizedBox(height: 20),
                 Material(
-                  color: Colors.white,
+                  color: scheme.surface,
                   borderRadius: BorderRadius.circular(14),
                   child: InkWell(
                     onTap: provider.logout,
@@ -350,7 +389,7 @@ class _MoreWorkspaceView extends StatelessWidget {
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(14),
                         border: Border.all(
-                          color: scheme.error.withValues(alpha: 0.25),
+                          color: scheme.error.withValues(alpha: 0.28),
                         ),
                       ),
                       child: Row(
@@ -384,6 +423,241 @@ class _MoreWorkspaceView extends StatelessWidget {
   }
 }
 
+/// Right-side slide-over drawer opened from the Settings icon in More.
+/// Designed cleanly so future account & store tools (QR scanner, delete
+/// account, etc.) can be appended directly beneath Themes & Colors.
+class _MoreSettingsDrawer extends StatelessWidget {
+  const _MoreSettingsDrawer({required this.parentContext});
+
+  final BuildContext parentContext;
+
+  @override
+  Widget build(BuildContext context) {
+    final provider = context.watch<AppProvider>();
+    final scheme = Theme.of(context).colorScheme;
+    final drawerWidth =
+        (MediaQuery.sizeOf(context).width * 0.82).clamp(260.0, 350.0);
+    final username = provider.username.trim();
+    final storeName = provider.storeName.trim().isEmpty
+        ? (username.isEmpty ? 'Your store' : username)
+        : provider.storeName.trim();
+    final phone = provider.storePhone.trim();
+
+    return Material(
+      color: scheme.surface,
+      elevation: 16,
+      child: SizedBox(
+        width: drawerWidth,
+        height: double.infinity,
+        child: SafeArea(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Drawer header with close button.
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 8, 8, 4),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Settings',
+                        style: TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w700,
+                          color: scheme.onSurface,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Close',
+                      onPressed: () => Navigator.of(context).pop(),
+                      icon: Icon(
+                        Icons.close_rounded,
+                        size: 22,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              // Store identity summary (logo, store name, username, phone).
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 10, 18, 18),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    _StoreIdentityAvatar(
+                      logoUrl: provider.storeLogoUrl,
+                      fallback: storeName,
+                      compact: false,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            storeName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 15.5,
+                              fontWeight: FontWeight.w700,
+                              color: scheme.onSurface,
+                            ),
+                          ),
+                          if (username.isNotEmpty) ...[
+                            const SizedBox(height: 2),
+                            Text(
+                              '@$username',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w500,
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                          if (phone.isNotEmpty) ...[
+                            const SizedBox(height: 3),
+                            Row(
+                              children: [
+                                Icon(
+                                  Icons.phone_outlined,
+                                  size: 13,
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                                const SizedBox(width: 4),
+                                Expanded(
+                                  child: Text(
+                                    phone,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w500,
+                                      color: scheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Divider(height: 1, thickness: 1, color: scheme.outlineVariant),
+              // Settings list — ready for future tools (QR scanner, delete account, etc.).
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 12,
+                  ),
+                  children: [
+                    _DrawerActionTile(
+                      icon: Icons.palette_outlined,
+                      title: 'Themes & Colors',
+                      subtitle:
+                          '${provider.themeStyle.label} theme · Tap to customise',
+                      onTap: () {
+                        Navigator.of(context).pop();
+                        Navigator.of(parentContext).push(
+                          MaterialPageRoute(
+                            builder: (_) => const ThemeSettingsView(),
+                          ),
+                        );
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DrawerActionTile extends StatelessWidget {
+  const _DrawerActionTile({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Material(
+      color: Colors.transparent,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 11),
+          child: Row(
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: scheme.primaryContainer,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(icon, size: 20, color: scheme.primary),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: scheme.onSurface,
+                      ),
+                    ),
+                    const SizedBox(height: 1),
+                    Text(
+                      subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(
+                Icons.chevron_right_rounded,
+                size: 20,
+                color: scheme.onSurfaceVariant,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _MoreStoreCard extends StatelessWidget {
   const _MoreStoreCard({
     required this.storeName,
@@ -401,7 +675,7 @@ class _MoreStoreCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Material(
-      color: Colors.white,
+      color: scheme.surface,
       borderRadius: BorderRadius.circular(14),
       child: InkWell(
         onTap: onTap,
@@ -410,7 +684,7 @@ class _MoreStoreCard extends StatelessWidget {
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: const Color(0xFFECEEF2)),
+            border: Border.all(color: scheme.outlineVariant),
           ),
           child: Row(
             children: [
@@ -428,10 +702,10 @@ class _MoreStoreCard extends StatelessWidget {
                       storeName,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 15.5,
                         fontWeight: FontWeight.w700,
-                        color: Color(0xFF171A1F),
+                        color: scheme.onSurface,
                       ),
                     ),
                     const SizedBox(height: 2),
@@ -441,10 +715,10 @@ class _MoreStoreCard extends StatelessWidget {
                           : accountName,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w500,
-                        color: Color(0xFF6B7280),
+                        color: scheme.onSurfaceVariant,
                       ),
                     ),
                   ],
@@ -453,7 +727,7 @@ class _MoreStoreCard extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 decoration: BoxDecoration(
-                  color: scheme.primary.withValues(alpha: 0.08),
+                  color: scheme.primaryContainer,
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(
@@ -480,15 +754,16 @@ class _MoreSectionLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 4),
       child: Text(
         text.toUpperCase(),
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 11,
           fontWeight: FontWeight.w700,
           letterSpacing: 0.9,
-          color: Color(0xFF6B7280),
+          color: scheme.onSurfaceVariant,
         ),
       ),
     );
@@ -511,24 +786,23 @@ class _MoreSectionCard extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: scheme.surface,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFECEEF2)),
+        border: Border.all(color: scheme.outlineVariant),
       ),
       child: Column(
         children: [
           for (var i = 0; i < indices.length; i++) ...[
             if (i > 0)
-              const Divider(
+              Divider(
                 height: 1,
                 thickness: 1,
                 indent: 62,
-                color: Color(0xFFECEEF2),
+                color: scheme.outlineVariant,
               ),
             _MoreListRow(
               item: _navItems[indices[i]],
               selected: selectedIndex == indices[i],
-              primary: scheme.primary,
               onTap: () => onSelect(indices[i]),
             ),
           ],
@@ -542,18 +816,17 @@ class _MoreListRow extends StatelessWidget {
   const _MoreListRow({
     required this.item,
     required this.selected,
-    required this.primary,
     required this.onTap,
   });
 
   final _Destination item;
   final bool selected;
-  final Color primary;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final iconColor = selected ? primary : item.accent;
+    final scheme = Theme.of(context).colorScheme;
+    final iconColor = selected ? scheme.primary : item.accent;
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(14),
@@ -566,8 +839,8 @@ class _MoreListRow extends StatelessWidget {
               height: 38,
               decoration: BoxDecoration(
                 color: selected
-                    ? const Color(0xFFF5EEFB)
-                    : iconColor.withValues(alpha: 0.09),
+                    ? scheme.primaryContainer
+                    : iconColor.withValues(alpha: 0.10),
                 borderRadius: BorderRadius.circular(11),
               ),
               child: Icon(
@@ -588,7 +861,7 @@ class _MoreListRow extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w700,
-                      color: selected ? primary : const Color(0xFF171A1F),
+                      color: selected ? scheme.primary : scheme.onSurface,
                     ),
                   ),
                   const SizedBox(height: 1),
@@ -596,19 +869,19 @@ class _MoreListRow extends StatelessWidget {
                     item.subtitle,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w500,
-                      color: Color(0xFF6B7280),
+                      color: scheme.onSurfaceVariant,
                     ),
                   ),
                 ],
               ),
             ),
-            const Icon(
+            Icon(
               Icons.chevron_right_rounded,
               size: 20,
-              color: Color(0xFF9CA3AF),
+              color: scheme.onSurfaceVariant,
             ),
           ],
         ),
@@ -630,7 +903,6 @@ class _MoreQuickGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     return Row(
       children: [
         for (var i = 0; i < indices.length; i++) ...[
@@ -639,7 +911,6 @@ class _MoreQuickGrid extends StatelessWidget {
             child: _MoreQuickTile(
               item: _navItems[indices[i]],
               selected: selectedIndex == indices[i],
-              primary: scheme.primary,
               onTap: () => onSelect(indices[i]),
             ),
           ),
@@ -653,20 +924,19 @@ class _MoreQuickTile extends StatelessWidget {
   const _MoreQuickTile({
     required this.item,
     required this.selected,
-    required this.primary,
     required this.onTap,
   });
 
   final _Destination item;
   final bool selected;
-  final Color primary;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final color = selected ? primary : item.accent;
+    final scheme = Theme.of(context).colorScheme;
+    final color = selected ? scheme.primary : item.accent;
     return Material(
-      color: selected ? const Color(0xFFF5EEFB) : Colors.white,
+      color: selected ? scheme.primaryContainer : scheme.surface,
       borderRadius: BorderRadius.circular(14),
       child: InkWell(
         onTap: onTap,
@@ -677,8 +947,8 @@ class _MoreQuickTile extends StatelessWidget {
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
               color: selected
-                  ? primary.withValues(alpha: 0.35)
-                  : const Color(0xFFECEEF2),
+                  ? scheme.primary.withValues(alpha: 0.35)
+                  : scheme.outlineVariant,
             ),
           ),
           child: Column(
@@ -688,7 +958,7 @@ class _MoreQuickTile extends StatelessWidget {
                 width: 38,
                 height: 38,
                 decoration: BoxDecoration(
-                  color: selected ? Colors.white : const Color(0xFFF4F5F7),
+                  color: selected ? scheme.surface : scheme.surfaceContainer,
                   borderRadius: BorderRadius.circular(11),
                 ),
                 child: Icon(
@@ -706,7 +976,7 @@ class _MoreQuickTile extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 11.5,
                   fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
-                  color: selected ? primary : const Color(0xFF171A1F),
+                  color: selected ? scheme.primary : scheme.onSurface,
                 ),
               ),
             ],
@@ -750,7 +1020,11 @@ class _DesktopWorkspace extends StatelessWidget {
           onOpenCart: onOpenCart,
           onOpenBusiness: onOpenBusiness,
         ),
-        const Divider(height: 1, thickness: 1, color: Color(0xFFECEEF2)),
+        Divider(
+          height: 1,
+          thickness: 1,
+          color: Theme.of(context).colorScheme.outlineVariant,
+        ),
         Expanded(child: child),
       ],
     );
@@ -814,7 +1088,7 @@ class _WorkspaceCommandBar extends StatelessWidget {
         );
 
     return ColoredBox(
-      color: Colors.white,
+      color: scheme.surface,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -871,7 +1145,11 @@ class _CompactWorkspace extends StatelessWidget {
           onOpenCart: onOpenCart,
           onOpenBusiness: onOpenBusiness,
         ),
-        const Divider(height: 1, thickness: 1, color: Color(0xFFECEEF2)),
+        Divider(
+          height: 1,
+          thickness: 1,
+          color: Theme.of(context).colorScheme.outlineVariant,
+        ),
         Expanded(child: child),
       ],
     );
@@ -897,7 +1175,7 @@ class _CompactHeader extends StatelessWidget {
 
     return Container(
       height: 54,
-      color: Colors.white,
+      color: scheme.surface,
       padding: const EdgeInsets.fromLTRB(14, 0, 10, 0),
       child: Row(
         children: [
@@ -908,9 +1186,9 @@ class _CompactHeader extends StatelessWidget {
               color: scheme.primary,
               borderRadius: BorderRadius.circular(10),
             ),
-            child: const Icon(
+            child: Icon(
               Icons.storefront_rounded,
-              color: Colors.white,
+              color: scheme.onPrimary,
               size: 18,
             ),
           ),
@@ -924,21 +1202,21 @@ class _CompactHeader extends StatelessWidget {
                   active.title == 'Home' ? 'SuperBill' : active.title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 17,
                     fontWeight: FontWeight.w700,
                     letterSpacing: -0.2,
-                    color: Color(0xFF171A1F),
+                    color: scheme.onSurface,
                   ),
                 ),
                 Text(
                   _formatToday(DateTime.now()),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w500,
-                    color: Color(0xFF6B7280),
+                    color: scheme.onSurfaceVariant,
                   ),
                 ),
               ],

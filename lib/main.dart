@@ -26,7 +26,11 @@ class StoreManagementApp extends StatelessWidget {
           return MaterialApp(
             title: 'SuperBill',
             debugShowCheckedModeBanner: false,
-            theme: AppTheme.light,
+            theme: AppTheme.build(
+              style: provider.themeStyle,
+              primaryColor: provider.primaryColor,
+              secondaryColor: provider.secondaryColor,
+            ),
             home: AnimatedSwitcher(
               duration: const Duration(milliseconds: 520),
               switchInCurve: Curves.easeOutCubic,

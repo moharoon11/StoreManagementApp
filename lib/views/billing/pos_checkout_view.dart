@@ -203,6 +203,7 @@ class _PosCheckoutViewState extends State<PosCheckoutView> {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     final provider = context.watch<AppProvider>();
     return ReferenceCatalogueLayout(
       title: _headerTitle,
@@ -224,10 +225,10 @@ class _PosCheckoutViewState extends State<PosCheckoutView> {
         IconButton(
           onPressed: _isLoading ? null : () => _loadCatalogue(forceRefresh: true),
           tooltip: 'Refresh',
-          icon: const Icon(
+          icon: Icon(
             Icons.refresh_rounded,
             size: 22,
-            color: CataloguePalette.textPrimary,
+            color: scheme.onSurface,
           ),
         ),
       ],

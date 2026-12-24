@@ -166,6 +166,7 @@ class _StoreProfileViewState extends State<StoreProfileView> {
         context.read<AppProvider>().updateStoreIdentity(
               storeName: _storeNameController.text,
               logoUrl: _logoUrl,
+              phone: _phoneController.text,
             );
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(

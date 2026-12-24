@@ -221,63 +221,64 @@ class _CategoriesViewState extends State<CategoriesView> {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     if (_isLoading) {
-      return const ColoredBox(
-        color: CataloguePalette.background,
+      return ColoredBox(
+        color: scheme.surface,
         child: Center(
-          child: CircularProgressIndicator(color: CataloguePalette.accent),
+          child: CircularProgressIndicator(color: scheme.primary),
         ),
       );
     }
 
     if (_categories.isEmpty) {
       return ColoredBox(
-        color: CataloguePalette.background,
+        color: scheme.surface,
         child: Column(
           children: [
             Container(
               height: 54,
               padding: const EdgeInsets.fromLTRB(16, 0, 8, 0),
-              decoration: const BoxDecoration(
-                color: CataloguePalette.background,
+              decoration: BoxDecoration(
+                color: scheme.surface,
                 border: Border(
-                  bottom: BorderSide(color: CataloguePalette.divider),
+                  bottom: BorderSide(color: scheme.outlineVariant),
                 ),
               ),
               child: Row(
                 children: [
-                  const Expanded(
+                  Expanded(
                     child: Text(
                       'Categories',
                       style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.w700,
-                        color: CataloguePalette.textPrimary,
+                        color: scheme.onSurface,
                       ),
                     ),
                   ),
                   IconButton(
                     onPressed: () => _fetchCategories(forceRefresh: true),
                     tooltip: 'Refresh',
-                    icon: const Icon(
+                    icon: Icon(
                       Icons.refresh_rounded,
                       size: 22,
-                      color: CataloguePalette.textPrimary,
+                      color: scheme.onSurface,
                     ),
                   ),
                   IconButton(
                     onPressed: _openCategoryEditor,
                     tooltip: 'Add category',
-                    icon: const Icon(
+                    icon: Icon(
                       Icons.add_rounded,
                       size: 24,
-                      color: CataloguePalette.accent,
+                      color: scheme.primary,
                     ),
                   ),
                 ],
               ),
             ),
-            const Expanded(
+            Expanded(
               child: Center(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -285,15 +286,15 @@ class _CategoriesViewState extends State<CategoriesView> {
                     Icon(
                       Icons.account_tree_outlined,
                       size: 40,
-                      color: Color(0xFFB7C0CC),
+                      color: scheme.onSurfaceVariant.withValues(alpha: 0.45),
                     ),
-                    SizedBox(height: 10),
+                    const SizedBox(height: 10),
                     Text(
                       'No categories yet',
                       style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
-                        color: CataloguePalette.textSecondary,
+                        color: scheme.onSurfaceVariant,
                       ),
                     ),
                   ],
@@ -332,27 +333,27 @@ class _CategoriesViewState extends State<CategoriesView> {
         IconButton(
           tooltip: 'Refresh',
           onPressed: () => _fetchCategories(forceRefresh: true),
-          icon: const Icon(
+          icon: Icon(
             Icons.refresh_rounded,
             size: 22,
-            color: CataloguePalette.textPrimary,
+            color: scheme.onSurface,
           ),
         ),
         IconButton(
           tooltip: 'Add category',
           onPressed: _openCategoryEditor,
-          icon: const Icon(
+          icon: Icon(
             Icons.add_rounded,
             size: 24,
-            color: CataloguePalette.accent,
+            color: scheme.primary,
           ),
         ),
         if (selected != null)
           PopupMenuButton<String>(
-            icon: const Icon(
+            icon: Icon(
               Icons.more_vert_rounded,
               size: 22,
-              color: CataloguePalette.textPrimary,
+              color: scheme.onSurface,
             ),
             onSelected: (value) {
               if (value == 'edit') {

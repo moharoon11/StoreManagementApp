@@ -526,6 +526,7 @@ class _ProductsViewState extends State<ProductsView> {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     final provider = context.watch<AppProvider>();
     return ReferenceCatalogueLayout(
       title: _headerTitle,
@@ -556,19 +557,19 @@ class _ProductsViewState extends State<ProductsView> {
         IconButton(
           tooltip: 'Refresh',
           onPressed: () => _loadInitialData(forceRefresh: true),
-          icon: const Icon(
+          icon: Icon(
             Icons.refresh_rounded,
             size: 22,
-            color: CataloguePalette.textPrimary,
+            color: scheme.onSurface,
           ),
         ),
         IconButton(
           tooltip: 'Add product',
           onPressed: _showAddProductModal,
-          icon: const Icon(
+          icon: Icon(
             Icons.add_rounded,
             size: 24,
-            color: CataloguePalette.accent,
+            color: scheme.primary,
           ),
         ),
       ],

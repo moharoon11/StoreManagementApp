@@ -195,17 +195,18 @@ class _SubscriptionViewState extends State<SubscriptionView> {
     required String currency,
     String? badge,
   }) {
+    final scheme = Theme.of(context).colorScheme;
     final featured = badge == 'Most popular';
-    final accent = featured ? const Color(0xFFE11D6D) : const Color(0xFF171A1F);
+    final accent = featured ? scheme.primary : scheme.onSurface;
     final monthlyMinor = (minor * 30 / (durationSeconds / 86400)).round();
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: featured ? const Color(0xFFFDECF3) : Colors.white,
+        color: featured ? scheme.primaryContainer : scheme.surface,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: featured ? const Color(0xFFE11D6D) : const Color(0xFFECEEF2),
+          color: featured ? scheme.primary : scheme.outlineVariant,
           width: featured ? 1.5 : 1,
         ),
       ),
@@ -330,8 +331,9 @@ class _SubscriptionViewState extends State<SubscriptionView> {
       final amount = (option['amountMinor'] ?? option['amount_minor'] ?? 0) as num;
       return active && amount > 0;
     }).toList();
+    final scheme = Theme.of(context).colorScheme;
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FB),
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : SafeArea(
@@ -344,7 +346,7 @@ class _SubscriptionViewState extends State<SubscriptionView> {
                       Container(
                         padding: const EdgeInsets.all(24),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFE11D6D),
+                          color: scheme.primary,
                           borderRadius: BorderRadius.circular(20),
                         ),
                         child: Column(

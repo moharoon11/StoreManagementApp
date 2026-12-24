@@ -7,6 +7,7 @@ import '../services/api_service.dart';
 import '../services/favourite_service.dart';
 import '../services/storage_service.dart';
 import '../config/api_config.dart';
+import '../theme/app_theme.dart';
 import '../utils/quantity_utils.dart';
 
 class AppProvider extends ChangeNotifier with WidgetsBindingObserver {
@@ -35,6 +36,18 @@ class AppProvider extends ChangeNotifier with WidgetsBindingObserver {
 
   String _storeLogoUrl = '';
   String get storeLogoUrl => _storeLogoUrl;
+
+  String _storePhone = '';
+  String get storePhone => _storePhone;
+
+  AppThemeStyle _themeStyle = AppThemeStyle.light;
+  AppThemeStyle get themeStyle => _themeStyle;
+
+  Color _primaryColor = AppThemePresets.defaultPrimary;
+  Color get primaryColor => _primaryColor;
+
+  Color _secondaryColor = AppThemePresets.defaultSecondary;
+  Color get secondaryColor => _secondaryColor;
 
   int _selectedNavIndex = 0;
   int get selectedNavIndex => _selectedNavIndex;
@@ -116,6 +129,13 @@ class AppProvider extends ChangeNotifier with WidgetsBindingObserver {
 
   Future<void> checkAuth() async {
     try {
+      final themePrefs = await StorageService.getThemePreferences();
+      _themeStyle = AppThemeStyle.fromName(themePrefs['style'] as String?);
+      final savedPrimary = themePrefs['primaryColor'];
+      if (savedPrimary is int) _primaryColor = Color(savedPrimary);
+      final savedSecondary = themePrefs['secondaryColor'];
+      if (savedSecondary is int) _secondaryColor = Color(savedSecondary);
+
       _hasSeenWelcome = await StorageService.hasSeenWelcome();
       final token = await StorageService.getToken();
       if (token != null && token.isNotEmpty) {
@@ -172,6 +192,7 @@ class AppProvider extends ChangeNotifier with WidgetsBindingObserver {
     _hasSubscriptionAccess = state['hasSubscriptionAccess'] == true;
     _storeName = state['storeName']?.toString() ?? '';
     _storeLogoUrl = state['storeLogoUrl']?.toString() ?? '';
+    _storePhone = state['storePhone']?.toString() ?? '';
     final savedNavIndex = state['selectedNavIndex'];
     if (savedNavIndex is num) {
       _selectedNavIndex = savedNavIndex.toInt().clamp(0, 10).toInt();
@@ -207,6 +228,7 @@ class AppProvider extends ChangeNotifier with WidgetsBindingObserver {
       hasSubscriptionAccess: _hasSubscriptionAccess,
       storeName: _storeName,
       storeLogoUrl: _storeLogoUrl,
+      storePhone: _storePhone,
       selectedNavIndex: _selectedNavIndex,
     );
   }
@@ -260,6 +282,7 @@ class AppProvider extends ChangeNotifier with WidgetsBindingObserver {
         final ownerName = profile['ownerName']?.toString().trim() ?? '';
         final email = profile['email']?.toString().trim() ?? '';
         final phone = profile['phone']?.toString().trim() ?? '';
+        _storePhone = phone;
         _hasCompletedStoreSetup = storeName.isNotEmpty &&
             ownerName.isNotEmpty &&
             email.isNotEmpty &&
@@ -278,13 +301,53 @@ class AppProvider extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
-  void updateStoreIdentity(
-      {required String storeName, required String logoUrl}) {
+  void updateStoreIdentity({
+    required String storeName,
+    required String logoUrl,
+    String? phone,
+  }) {
     _storeName = storeName.trim();
     _storeLogoUrl = logoUrl.trim();
+    if (phone != null) _storePhone = phone.trim();
     unawaited(_persistStartupState());
     notifyListeners();
   }
+
+  void setThemeStyle(AppThemeStyle style) {
+    if (_themeStyle == style) return;
+    _themeStyle = style;
+    unawaited(_persistThemePreferences());
+    notifyListeners();
+  }
+
+  void setPrimaryColor(Color color) {
+    if (_primaryColor.toARGB32() == color.toARGB32()) return;
+    _primaryColor = color;
+    unawaited(_persistThemePreferences());
+    notifyListeners();
+  }
+
+  void setSecondaryColor(Color color) {
+    if (_secondaryColor.toARGB32() == color.toARGB32()) return;
+    _secondaryColor = color;
+    unawaited(_persistThemePreferences());
+    notifyListeners();
+  }
+
+  void resetTheme() {
+    _themeStyle = AppThemeStyle.light;
+    _primaryColor = AppThemePresets.defaultPrimary;
+    _secondaryColor = AppThemePresets.defaultSecondary;
+    unawaited(_persistThemePreferences());
+    notifyListeners();
+  }
+
+  Future<void> _persistThemePreferences() =>
+      StorageService.saveThemePreferences(
+        style: _themeStyle.name,
+        primaryColor: _primaryColor.toARGB32(),
+        secondaryColor: _secondaryColor.toARGB32(),
+      );
 
   Future<void> completeWelcome() async {
     if (_hasSeenWelcome) return;
@@ -500,6 +563,7 @@ class AppProvider extends ChangeNotifier with WidgetsBindingObserver {
     _username = '';
     _storeName = '';
     _storeLogoUrl = '';
+    _storePhone = '';
     _favouriteProductIds.clear();
     _pendingFavouriteOperations.clear();
     _cartItems.clear();
