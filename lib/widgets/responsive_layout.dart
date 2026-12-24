@@ -11,6 +11,7 @@ import '../views/invoices/customer_credit_invoices_view.dart';
 import '../views/payments/payment_transactions_view.dart';
 import '../views/products/products_view.dart';
 import '../views/reports/sales_reports_view.dart';
+import '../views/settings/subscription_details_view.dart';
 import '../views/settings/theme_settings_view.dart';
 import '../views/stock/stock_management_view.dart';
 import '../views/store/store_profile_view.dart';
@@ -570,6 +571,20 @@ class _MoreSettingsDrawer extends StatelessWidget {
                         Navigator.of(parentContext).push(
                           MaterialPageRoute(
                             builder: (_) => const ThemeSettingsView(),
+                          ),
+                        );
+                      },
+                    ),
+                    const SizedBox(height: 4),
+                    _DrawerActionTile(
+                      icon: Icons.workspace_premium_outlined,
+                      title: 'Subscription',
+                      subtitle: 'Plan dates & remaining time',
+                      onTap: () {
+                        Navigator.of(context).pop();
+                        Navigator.of(parentContext).push(
+                          MaterialPageRoute(
+                            builder: (_) => const SubscriptionDetailsView(),
                           ),
                         );
                       },

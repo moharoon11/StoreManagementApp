@@ -461,7 +461,7 @@ class _InvoiceHistoryViewState extends State<InvoiceHistoryView> {
         const SizedBox(height: 16),
         Expanded(
           child: Container(
-            color: const Color(0xFFF8F9FB),
+            color: Theme.of(context).scaffoldBackgroundColor,
             child: Column(
               children: [
                 Padding(
@@ -864,9 +864,9 @@ class _LedgerHighlight extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: scheme.surface,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFECEEF2)),
+        border: Border.all(color: scheme.outlineVariant),
       ),
       child: LayoutBuilder(
         builder: (context, constraints) {

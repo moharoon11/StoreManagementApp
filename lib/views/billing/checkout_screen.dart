@@ -134,9 +134,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       final quantity = quantityValue(
         responseItem['quantity'] ?? sourceItem['quantity'] ?? 0,
       );
-      final unit = (sourceItem['unit'] ?? responseItem['unit'] ?? '')
-          .toString()
-          .trim();
       mergedItems.add({
         ...responseItem,
         'productName': !_isGenericManualName(productName)
@@ -144,7 +141,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             : (fallbackName.isNotEmpty
                 ? fallbackName
                 : 'Manual item ${index + 1}'),
-        if (unit.isNotEmpty) 'unit': unit,
         'sellingPrice': rate,
         'quantity': quantity,
         'total':
@@ -313,20 +309,16 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       final items = widget.manualItems ?? const <Map<String, dynamic>>[];
       return items.asMap().entries.map((entry) {
         final item = entry.value;
-        final qty = quantityValue(
-          item['displayQuantity'] ?? item['quantity'] ?? item['qty'],
-        );
+        final qty = quantityValue(item['quantity'] ?? item['qty']);
         final price = (item['rate'] as num?)?.toDouble() ??
             (item['price'] as num?)?.toDouble() ??
             0.0;
         final productName = (item['productName'] ?? '').toString().trim();
-        final unit = (item['unit'] ?? '').toString().trim();
         return _PreviewLine(
           title: productName.isEmpty ? 'Item ${entry.key + 1}' : productName,
           quantity: qty,
-          unit: unit,
+          unit: '',
           price: price,
-          totalOverride: (item['lineTotal'] as num?)?.toDouble(),
         );
       }).toList();
     }
@@ -797,7 +789,6 @@ class _PreviewLine {
     required this.unit,
     required this.price,
     this.productId,
-    this.totalOverride,
   });
 
   final String title;
@@ -805,9 +796,8 @@ class _PreviewLine {
   final String unit;
   final double price;
   final int? productId;
-  final double? totalOverride;
 
-  double get total => totalOverride ?? (quantity * price);
+  double get total => quantity * price;
 }
 
 class _CheckoutDetailsPanel extends StatelessWidget {
