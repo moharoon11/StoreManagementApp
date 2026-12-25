@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import '../services/api_service.dart';
@@ -42,12 +41,8 @@ class AppProvider extends ChangeNotifier with WidgetsBindingObserver {
   bool _isLoading = false;
   bool get isLoading => _isLoading;
 
-  bool _isAppInForeground = true;
-
   String? _errorMessage;
   String? get errorMessage => _errorMessage;
-
-  Timer? _subscriptionMonitor;
 
   final Set<int> _favouriteProductIds = <int>{};
   final Map<int, bool> _pendingFavouriteOperations = <int, bool>{};
@@ -89,23 +84,16 @@ class AppProvider extends ChangeNotifier with WidgetsBindingObserver {
       unawaited(_persistStartupState());
       notifyListeners();
     };
-    _subscriptionMonitor = Timer.periodic(const Duration(seconds: 30), (_) {
-      if (_isAppInForeground && _isAuthenticated && _hasSubscriptionAccess) {
-        unawaited(refreshSubscriptionStatus());
-      }
-    });
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _subscriptionMonitor?.cancel();
     super.dispose();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    _isAppInForeground = state == AppLifecycleState.resumed;
     if (state == AppLifecycleState.resumed &&
         _isAuthenticated &&
         !_isBootstrapping) {
