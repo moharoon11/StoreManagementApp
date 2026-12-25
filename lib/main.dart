@@ -8,19 +8,25 @@ import 'views/store/store_profile_view.dart';
 import 'widgets/responsive_layout.dart';
 import 'widgets/app_splash.dart';
 import 'theme/app_theme.dart';
+import 'services/storage_service.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(const StoreManagementApp());
+  final hasSeenWelcome = await StorageService.hasSeenWelcome();
+  runApp(StoreManagementApp(hasSeenWelcomeInitially: hasSeenWelcome));
 }
 
 class StoreManagementApp extends StatelessWidget {
-  const StoreManagementApp({super.key});
+  const StoreManagementApp({super.key, required this.hasSeenWelcomeInitially});
+
+  final bool hasSeenWelcomeInitially;
 
   @override
   Widget build(BuildContext context) {
     return ChangeNotifierProvider(
-      create: (_) => AppProvider(),
+      create: (_) => AppProvider(
+        hasSeenWelcomeInitially: hasSeenWelcomeInitially,
+      ),
       child: Consumer<AppProvider>(
         builder: (context, provider, _) {
           return MaterialApp(
@@ -36,7 +42,9 @@ class StoreManagementApp extends StatelessWidget {
               switchInCurve: Curves.easeOutCubic,
               switchOutCurve: Curves.easeInCubic,
               child: provider.isBootstrapping
-                  ? const AppSplash(key: ValueKey('splash'))
+                  ? provider.shouldShowStartupSplash
+                      ? const AppSplash(key: ValueKey('splash'))
+                      : const SizedBox.expand(key: ValueKey('warm-start'))
                   : provider.isAuthenticated
                       ? provider.hasCompletedStoreSetup
                           ? provider.hasSubscriptionAccess ||

@@ -31,6 +31,10 @@ class AppProvider extends ChangeNotifier with WidgetsBindingObserver {
   bool _hasSeenWelcome = false;
   bool get hasSeenWelcome => _hasSeenWelcome;
 
+  /// Existing users should return directly to their cached workspace while
+  /// authentication and account status are checked in the background.
+  bool get shouldShowStartupSplash => !_hasSeenWelcome;
+
   String _username = '';
   String get username => _username;
 
@@ -93,7 +97,8 @@ class AppProvider extends ChangeNotifier with WidgetsBindingObserver {
     return count;
   }
 
-  AppProvider() {
+  AppProvider({bool hasSeenWelcomeInitially = false})
+      : _hasSeenWelcome = hasSeenWelcomeInitially {
     WidgetsBinding.instance.addObserver(this);
     checkAuth();
     ApiService.onUnauthorized = () {
@@ -292,7 +297,7 @@ class AppProvider extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   void _returnToDashboardIfSellSelected() {
-    if (_selectedNavIndex != 1) return;
+    if (_hasSubscriptionAccess || _selectedNavIndex != 1) return;
     _selectedNavIndex = 0;
     _navHistory.clear();
   }
