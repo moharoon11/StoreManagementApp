@@ -9,6 +9,7 @@ import '../../services/api_service.dart';
 import '../../services/invoice_pdf_service.dart';
 import '../../services/platform_capabilities.dart';
 import '../../services/storage_service.dart';
+import '../../services/whatsapp_invoice_share_service.dart';
 import '../../utils/quantity_utils.dart';
 import '../../utils/money_format.dart';
 import '../../utils/date_time_format.dart';
@@ -535,6 +536,29 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                                                   : 'Error sharing PDF: $e',
                                             ),
                                           ),
+                                        );
+                                      }
+                                    }
+                                  },
+                                ),
+                                _InvoiceActionButton(
+                                  icon: Icons.chat_rounded,
+                                  label: 'WhatsApp customer',
+                                  color: const Color(0xFF25D366),
+                                  onTap: () async {
+                                    try {
+                                      final bytes = await InvoicePdfService.fetch(invoiceId);
+                                      await WhatsAppInvoiceShareService.share(
+                                        bytes: bytes,
+                                        filename: pdfFilename,
+                                        invoiceNumber: '${invoice['invoiceNumber']}',
+                                        customerPhone: '${invoice['customerMobileNumber'] ?? _mobileController.text}',
+                                        total: '₹${invoice['grandTotal']}',
+                                      );
+                                    } catch (e) {
+                                      if (pageContext.mounted) {
+                                        ScaffoldMessenger.of(pageContext).showSnackBar(
+                                          SnackBar(content: Text('Could not share invoice: $e')),
                                         );
                                       }
                                     }
