@@ -134,13 +134,7 @@ class AppProvider extends ChangeNotifier with WidgetsBindingObserver {
       final themePrefs = await StorageService.getThemePreferences();
       _themeStyle = AppThemeStyle.fromName(themePrefs['style'] as String?);
       final savedPrimary = themePrefs['primaryColor'];
-      if (savedPrimary is int) {
-        // Migrate the former default blue to Rose while keeping other saved
-        // custom primary colors unchanged.
-        _primaryColor = savedPrimary == 0xFF2563EB
-            ? AppThemePresets.defaultPrimary
-            : Color(savedPrimary);
-      }
+      if (savedPrimary is int) _primaryColor = Color(savedPrimary);
       final savedSecondary = themePrefs['secondaryColor'];
       if (savedSecondary is int) _secondaryColor = Color(savedSecondary);
 

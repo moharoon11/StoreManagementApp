@@ -28,7 +28,7 @@ class ThemeColorOption {
 
 /// Curated primary & secondary accent choices for store owners.
 abstract final class AppThemePresets {
-  static const defaultPrimary = Color(0xFFE11D6D); // Rose
+  static const defaultPrimary = Color(0xFF2563EB); // Royal Indigo Blue
   static const defaultSecondary = Color(0xFF1B8A3D); // Crisp Retail Green
 
   static const List<ThemeColorOption> primaryOptions = [
@@ -51,14 +51,14 @@ abstract final class AppThemePresets {
   ];
 }
 
-/// Shared visual tokens (defaults match Light + Rose + Green).
+/// Shared visual tokens (defaults match Light + Royal Blue + Green).
 abstract final class AppColors {
   static const ink = Color(0xFF171A1F);
   static const canvas = Color(0xFFF8F9FB);
   static const surface = Color(0xFFFFFFFF);
   static const brand = AppThemePresets.defaultPrimary;
-  static const brandDeep = Color(0xFFBE185D);
-  static const brandSoft = Color(0xFFFCE7F3);
+  static const brandDeep = Color(0xFF1D4ED8);
+  static const brandSoft = Color(0xFFEFF6FF);
   static const lavenderSoft = Color(0xFFF3F4F6);
   static const cobalt = AppThemePresets.defaultPrimary;
   static const aqua = AppThemePresets.defaultSecondary;
