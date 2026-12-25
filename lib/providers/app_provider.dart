@@ -25,6 +25,9 @@ class AppProvider extends ChangeNotifier with WidgetsBindingObserver {
   bool _hasSubscriptionAccess = false;
   bool get hasSubscriptionAccess => _hasSubscriptionAccess;
 
+  bool _hasEverSubscribed = false;
+  bool get hasEverSubscribed => _hasEverSubscribed;
+
   bool _hasSeenWelcome = false;
   bool get hasSeenWelcome => _hasSeenWelcome;
 
@@ -100,6 +103,10 @@ class AppProvider extends ChangeNotifier with WidgetsBindingObserver {
       _hasSubscriptionAccess = false;
       unawaited(_persistStartupState());
       notifyListeners();
+    };
+    ApiService.canWrite = () {
+      if (!_isAuthenticated || _hasSubscriptionAccess) return true;
+      return false;
     };
   }
 
@@ -184,6 +191,7 @@ class AppProvider extends ChangeNotifier with WidgetsBindingObserver {
   void _applyStartupState(Map<String, dynamic> state) {
     _hasCompletedStoreSetup = state['hasCompletedStoreSetup'] == true;
     _hasSubscriptionAccess = state['hasSubscriptionAccess'] == true;
+    _hasEverSubscribed = state['hasEverSubscribed'] == true;
     _storeName = state['storeName']?.toString() ?? '';
     _storeLogoUrl = state['storeLogoUrl']?.toString() ?? '';
     _storePhone = state['storePhone']?.toString() ?? '';
@@ -220,6 +228,7 @@ class AppProvider extends ChangeNotifier with WidgetsBindingObserver {
       userId: userId,
       hasCompletedStoreSetup: _hasCompletedStoreSetup,
       hasSubscriptionAccess: _hasSubscriptionAccess,
+      hasEverSubscribed: _hasEverSubscribed,
       storeName: _storeName,
       storeLogoUrl: _storeLogoUrl,
       storePhone: _storePhone,
@@ -246,6 +255,27 @@ class AppProvider extends ChangeNotifier with WidgetsBindingObserver {
       final response = await ApiService.get(ApiConfig.subscriptionStatus);
       final data = response is Map ? response['data'] : null;
       final access = data is Map ? data['has_access'] : null;
+      if (data is Map) {
+        final status = data['status']?.toString().toLowerCase();
+        final hasSubscriptionDates = data['starts_utc'] != null ||
+            data['ends_utc'] != null ||
+            data['grace_ends_utc'] != null;
+        final knownSubscriptionStatus = const {
+          'active',
+          'trialing',
+          'grace',
+          'expired',
+          'canceled',
+          'cancelled',
+          'past_due',
+        }.contains(status);
+        if (hasSubscriptionDates ||
+            knownSubscriptionStatus ||
+            access == true ||
+            access == 1) {
+          _hasEverSubscribed = true;
+        }
+      }
       if (access == true || access == 1) {
         _hasSubscriptionAccess = true;
       } else if (access == false || access == 0) {
@@ -568,6 +598,7 @@ class AppProvider extends ChangeNotifier with WidgetsBindingObserver {
     await StorageService.clearAuthData();
     _isAuthenticated = false;
     _hasSubscriptionAccess = false;
+    _hasEverSubscribed = false;
     _hasCompletedStoreSetup = false;
     _username = '';
     _storeName = '';

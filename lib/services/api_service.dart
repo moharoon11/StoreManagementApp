@@ -11,7 +11,26 @@ import 'storage_service.dart';
 class ApiService {
   static void Function()? onUnauthorized;
   static void Function()? onSubscriptionRequired;
+  static bool Function()? canWrite;
   static Future<bool>? _refreshInProgress;
+
+  static const _subscriptionEndedMessage =
+      'Your subscription has ended. Renew your plan to make changes to your store.';
+
+  static void ensureWriteAllowed(
+    String endpoint, {
+    bool includeAuthorization = true,
+  }) {
+    if (endpoint == ApiConfig.subscriptionStart ||
+        endpoint == ApiConfig.subscriptionVerify ||
+        endpoint == ApiConfig.subscriptionFailure) {
+      return;
+    }
+    if (includeAuthorization && canWrite?.call() == false) {
+      onSubscriptionRequired?.call();
+      throw Exception(_subscriptionEndedMessage);
+    }
+  }
 
   static dynamic _safeJsonDecode(String body) {
     if (body.trim().isEmpty) return null;
@@ -163,6 +182,7 @@ class ApiService {
     dynamic data, {
     bool includeAuthorization = true,
   }) async {
+    ensureWriteAllowed(endpoint, includeAuthorization: includeAuthorization);
     final uri = Uri.parse('${ApiConfig.baseUrl}$endpoint');
     final response = await _send(
       () async => http.post(
@@ -178,6 +198,7 @@ class ApiService {
   }
 
   static Future<dynamic> put(String endpoint, dynamic data) async {
+    ensureWriteAllowed(endpoint);
     final uri = Uri.parse('${ApiConfig.baseUrl}$endpoint');
     final response = await _send(() async => http.put(
           uri,
@@ -190,6 +211,7 @@ class ApiService {
   }
 
   static Future<dynamic> patch(String endpoint, dynamic data) async {
+    ensureWriteAllowed(endpoint);
     final uri = Uri.parse('${ApiConfig.baseUrl}$endpoint');
     final response = await _send(() async => http.patch(
           uri,
@@ -202,6 +224,7 @@ class ApiService {
   }
 
   static Future<dynamic> delete(String endpoint) async {
+    ensureWriteAllowed(endpoint);
     final uri = Uri.parse('${ApiConfig.baseUrl}$endpoint');
     final response = await _send(() async => http.delete(
           uri,
@@ -230,6 +253,7 @@ class ApiService {
 
   static Future<String?> uploadImage(XFile imageFile) async {
     try {
+      ensureWriteAllowed(ApiConfig.uploadImage);
       final uri = Uri.parse('${ApiConfig.baseUrl}${ApiConfig.uploadImage}');
       final request = http.MultipartRequest('POST', uri);
 
@@ -251,6 +275,10 @@ class ApiService {
       if (response.statusCode == 401) {
         onUnauthorized?.call();
         throw Exception('Session expired. Please log in again.');
+      }
+      if (response.statusCode == 402) {
+        onSubscriptionRequired?.call();
+        throw Exception(_subscriptionEndedMessage);
       }
 
       final data = _safeJsonDecode(response.body);
@@ -293,7 +321,7 @@ class ApiService {
     ApiTimeConfig.captureHttpDateHeader(response.headers['date']);
     if (response.statusCode == 402) {
       onSubscriptionRequired?.call();
-      throw Exception('An active subscription or free trial is required.');
+      throw Exception(_subscriptionEndedMessage);
     }
     if (response.statusCode == 401) {
       onUnauthorized?.call();

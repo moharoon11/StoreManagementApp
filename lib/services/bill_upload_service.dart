@@ -61,6 +61,7 @@ class ExtractedBillItem {
 class BillUploadService {
   static Future<List<ExtractedBillItem>> extractBill(XFile imageFile) async {
     try {
+      ApiService.ensureWriteAllowed(ApiConfig.extractBill);
       final uri = Uri.parse('${ApiConfig.baseUrl}${ApiConfig.extractBill}');
       final request = http.MultipartRequest('POST', uri);
 
@@ -82,6 +83,11 @@ class BillUploadService {
       if (response.statusCode == 401) {
         ApiService.onUnauthorized?.call();
         throw Exception('Session expired. Please log in again.');
+      }
+      if (response.statusCode == 402) {
+        ApiService.onSubscriptionRequired?.call();
+        throw Exception(
+            'Your subscription has ended. Renew your plan to make changes to your store.');
       }
 
       dynamic body;
@@ -126,6 +132,7 @@ class BillUploadService {
   }
 
   static Future<void> processBill(List<ExtractedBillItem> items) async {
+    ApiService.ensureWriteAllowed(ApiConfig.processBill);
     final uri = Uri.parse('${ApiConfig.baseUrl}${ApiConfig.processBill}');
     final token = await StorageService.getToken();
     final headers = <String, String>{
@@ -148,6 +155,11 @@ class BillUploadService {
     if (response.statusCode == 401) {
       ApiService.onUnauthorized?.call();
       throw Exception('Session expired. Please log in again.');
+    }
+    if (response.statusCode == 402) {
+      ApiService.onSubscriptionRequired?.call();
+      throw Exception(
+          'Your subscription has ended. Renew your plan to make changes to your store.');
     }
 
     dynamic body;

@@ -80,6 +80,7 @@ class _SubscriptionViewState extends State<SubscriptionView> {
       }
       if (data['status'] == 'trialing') {
         await appProvider.refreshSubscriptionStatus();
+        _returnToWorkspaceIfRenewed(appProvider);
         return;
       }
       final orderId = data['orderId']?.toString();
@@ -122,6 +123,7 @@ class _SubscriptionViewState extends State<SubscriptionView> {
         throw Exception('Server could not confirm the captured payment.');
       }
       await appProvider.refreshSubscriptionStatus();
+      _returnToWorkspaceIfRenewed(appProvider);
     } catch (e) {
       _setError(
           'Payment was submitted, but server confirmation is pending. ${e.toString().replaceFirst('Exception: ', '')}');
@@ -150,6 +152,14 @@ class _SubscriptionViewState extends State<SubscriptionView> {
 
   void _setError(String message) {
     if (mounted) setState(() => _error = message);
+  }
+
+  void _returnToWorkspaceIfRenewed(AppProvider appProvider) {
+    if (appProvider.hasSubscriptionAccess &&
+        mounted &&
+        Navigator.of(context).canPop()) {
+      Navigator.of(context).pop();
+    }
   }
 
   String _newIdempotencyKey() {
@@ -301,6 +311,9 @@ class _SubscriptionViewState extends State<SubscriptionView> {
 
   @override
   Widget build(BuildContext context) {
+    final appProvider = context.watch<AppProvider>();
+    final navigator = Navigator.of(context);
+    final canPop = navigator.canPop();
     final plan = _plan ?? const <String, dynamic>{};
     final currency = plan['currency']?.toString() ?? 'INR';
     final trialDays = (plan['trial_days'] as num?)?.toInt() ?? 0;
@@ -335,6 +348,22 @@ class _SubscriptionViewState extends State<SubscriptionView> {
     final scheme = Theme.of(context).colorScheme;
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      appBar: canPop || appProvider.isAuthenticated
+          ? AppBar(
+              title: const Text('Subscription plan'),
+              leading: IconButton(
+                tooltip: canPop ? 'Back' : 'Return to login',
+                onPressed: () {
+                  if (canPop) {
+                    navigator.pop();
+                  } else {
+                    appProvider.logout();
+                  }
+                },
+                icon: const Icon(Icons.arrow_back_rounded),
+              ),
+            )
+          : null,
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : SafeArea(

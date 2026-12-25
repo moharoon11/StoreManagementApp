@@ -39,7 +39,8 @@ class StoreManagementApp extends StatelessWidget {
                   ? const AppSplash(key: ValueKey('splash'))
                   : provider.isAuthenticated
                       ? provider.hasCompletedStoreSetup
-                          ? provider.hasSubscriptionAccess
+                          ? provider.hasSubscriptionAccess ||
+                                  provider.hasEverSubscribed
                               ? const ResponsiveLayout(key: ValueKey('app'))
                               : const SubscriptionView(
                                   key: ValueKey('subscription'))

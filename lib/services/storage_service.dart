@@ -115,6 +115,7 @@ class StorageService {
     required int userId,
     required bool hasCompletedStoreSetup,
     required bool hasSubscriptionAccess,
+    bool hasEverSubscribed = false,
     required String storeName,
     required String storeLogoUrl,
     String storePhone = '',
@@ -126,6 +127,7 @@ class StorageService {
       jsonEncode({
         'hasCompletedStoreSetup': hasCompletedStoreSetup,
         'hasSubscriptionAccess': hasSubscriptionAccess,
+        'hasEverSubscribed': hasEverSubscribed,
         'storeName': storeName,
         'storeLogoUrl': storeLogoUrl,
         'storePhone': storePhone,
