@@ -8,6 +8,7 @@ import '../../services/adaptive_image_service.dart';
 import '../../services/api_service.dart';
 import '../../services/catalogue_service.dart';
 import '../../utils/quantity_utils.dart';
+import '../../utils/subscription_access.dart';
 import '../../widgets/adaptive_image_preview.dart';
 import '../../widgets/reference_catalogue_layout.dart';
 import '../../widgets/workspace_ui.dart';
@@ -123,6 +124,8 @@ class _ProductsViewState extends State<ProductsView> {
   }
 
   void _showAddProductModal() {
+    if (!requireActiveSubscription(context)) return;
+
     final nameController = TextEditingController();
     final costPriceController = TextEditingController();
     final sellingPriceController = TextEditingController();
@@ -450,13 +453,27 @@ class _ProductsViewState extends State<ProductsView> {
                                     body['categoryId'] = selectedCategory!;
                                   }
 
-                                  Navigator.pop(ctx);
-                                  await ApiService.post(
-                                    ApiConfig.products,
-                                    body,
-                                  );
-                                  await _fetchCategories();
-                                  await _fetchProducts();
+                                  try {
+                                    await ApiService.post(
+                                      ApiConfig.products,
+                                      body,
+                                    );
+                                    if (ctx.mounted) Navigator.pop(ctx);
+                                    await _fetchCategories();
+                                    await _fetchProducts();
+                                  } catch (error) {
+                                    if (!context.mounted) return;
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text(
+                                          error.toString().replaceFirst(
+                                            'Exception: ',
+                                            '',
+                                          ),
+                                        ),
+                                      ),
+                                    );
+                                  }
                                 },
                           child: Text(
                             isUploading
@@ -578,7 +595,10 @@ class _ProductsViewState extends State<ProductsView> {
         return CatalogueProductCard(
           product: product,
           isFavourite: provider.isFavourite(productId),
-          onToggleFavourite: () => provider.toggleFavourite(productId),
+          onToggleFavourite: () {
+            if (!requireActiveSubscription(context)) return;
+            provider.toggleFavourite(productId);
+          },
           showEditBadge: true,
           onTap: () => _openProductEditor(product),
         );
@@ -587,6 +607,7 @@ class _ProductsViewState extends State<ProductsView> {
   }
 
   Future<void> _openProductEditor(Map<String, dynamic> product) async {
+    if (!requireActiveSubscription(context)) return;
     final result = await Navigator.push(
       context,
       MaterialPageRoute(

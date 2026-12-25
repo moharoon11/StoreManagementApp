@@ -6,6 +6,7 @@ import '../../providers/app_provider.dart';
 import '../../services/api_service.dart';
 import '../../utils/date_time_format.dart';
 import '../../utils/money_format.dart';
+import '../../utils/subscription_access.dart';
 import '../../widgets/workspace_ui.dart';
 import '../billing/manual_billing_view.dart';
 
@@ -58,6 +59,19 @@ class _DashboardViewState extends State<DashboardView> {
         _isLoading = false;
       });
     }
+  }
+
+  void _openManualBill() {
+    if (!requireActiveSubscription(context)) return;
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const ManualBillingView()),
+    );
+  }
+
+  void _openQuickSale(AppProvider provider) {
+    if (!requireActiveSubscription(context)) return;
+    provider.setNavIndex(1);
   }
 
   @override
@@ -114,14 +128,7 @@ class _DashboardViewState extends State<DashboardView> {
                   runSpacing: 10,
                   children: [
                     FilledButton.icon(
-                      onPressed: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => const ManualBillingView(),
-                          ),
-                        );
-                      },
+                      onPressed: _openManualBill,
                       icon: const Icon(Icons.receipt_long_rounded, size: 18),
                       label: const Text('New manual bill'),
                     ),
@@ -133,7 +140,7 @@ class _DashboardViewState extends State<DashboardView> {
                       icon: const Icon(Icons.refresh_rounded),
                     ),
                     OutlinedButton.icon(
-                      onPressed: () => provider.setNavIndex(1),
+                      onPressed: () => _openQuickSale(provider),
                       icon: const Icon(Icons.bolt_rounded, size: 18),
                       label: const Text('Quick sale'),
                     ),
@@ -154,15 +161,8 @@ class _DashboardViewState extends State<DashboardView> {
               ),
               const SizedBox(height: 12),
               _MobileBillingActions(
-                onManualBill: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => const ManualBillingView(),
-                    ),
-                  );
-                },
-                onQuickSale: () => provider.setNavIndex(1),
+                onManualBill: _openManualBill,
+                onQuickSale: () => _openQuickSale(provider),
               ),
               const SizedBox(height: 12),
             ] else ...[

@@ -101,6 +101,7 @@ class AppProvider extends ChangeNotifier with WidgetsBindingObserver {
     };
     ApiService.onSubscriptionRequired = () {
       _hasSubscriptionAccess = false;
+      _returnToDashboardIfSellSelected();
       unawaited(_persistStartupState());
       notifyListeners();
     };
@@ -133,7 +134,13 @@ class AppProvider extends ChangeNotifier with WidgetsBindingObserver {
       final themePrefs = await StorageService.getThemePreferences();
       _themeStyle = AppThemeStyle.fromName(themePrefs['style'] as String?);
       final savedPrimary = themePrefs['primaryColor'];
-      if (savedPrimary is int) _primaryColor = Color(savedPrimary);
+      if (savedPrimary is int) {
+        // Migrate the former default blue to Rose while keeping other saved
+        // custom primary colors unchanged.
+        _primaryColor = savedPrimary == 0xFF2563EB
+            ? AppThemePresets.defaultPrimary
+            : Color(savedPrimary);
+      }
       final savedSecondary = themePrefs['secondaryColor'];
       if (savedSecondary is int) _secondaryColor = Color(savedSecondary);
 
@@ -199,6 +206,7 @@ class AppProvider extends ChangeNotifier with WidgetsBindingObserver {
     if (savedNavIndex is num) {
       _selectedNavIndex = savedNavIndex.toInt().clamp(0, 10).toInt();
     }
+    _returnToDashboardIfSellSelected();
   }
 
   Future<void> _refreshAfterWarmStart({
@@ -280,12 +288,19 @@ class AppProvider extends ChangeNotifier with WidgetsBindingObserver {
         _hasSubscriptionAccess = true;
       } else if (access == false || access == 0) {
         _hasSubscriptionAccess = false;
+        _returnToDashboardIfSellSelected();
       }
       if (persist) await _persistStartupState();
     } catch (_) {
       // Keep the last known access state when the network is unavailable.
     }
     if (notify) notifyListeners();
+  }
+
+  void _returnToDashboardIfSellSelected() {
+    if (_selectedNavIndex != 1) return;
+    _selectedNavIndex = 0;
+    _navHistory.clear();
   }
 
   void setNavIndex(int index) {
@@ -669,6 +684,7 @@ class AppProvider extends ChangeNotifier with WidgetsBindingObserver {
   /// keeps the control responsive while favourites remain available on another
   /// phone after the sync succeeds.
   void toggleFavourite(int productId) {
+    if (_isAuthenticated && !_hasSubscriptionAccess) return;
     final shouldBeFavourite = !_favouriteProductIds.contains(productId);
     if (shouldBeFavourite) {
       _favouriteProductIds.add(productId);

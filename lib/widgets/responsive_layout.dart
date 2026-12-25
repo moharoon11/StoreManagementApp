@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../providers/app_provider.dart';
 import '../utils/quantity_utils.dart';
+import '../utils/subscription_access.dart';
 import '../views/billing/pos_checkout_view.dart';
 import '../views/categories/categories_view.dart';
 import '../views/dashboard/dashboard_view.dart';
@@ -153,17 +154,27 @@ class ResponsiveLayout extends StatelessWidget {
                         ? _CompactWorkspace(
                             active: active,
                             child: content,
-                            onOpenCart: () => openCart(context),
+                            onOpenCart: () =>
+                                _openWorkspaceCart(context),
                             onOpenBusiness: () => provider.setNavIndex(9),
                           )
                         : _DesktopWorkspace(
                             active: active,
                             selectedIndex: provider.selectedNavIndex,
-                            onSelect: provider.setNavIndex,
+                            onSelect: (index) => _selectWorkspaceDestination(
+                              context,
+                              provider,
+                              index,
+                            ),
                             fullWidthContent: hasOwnFullWidthHeader,
                             child: content,
-                            onQuickSale: () => provider.setNavIndex(1),
-                            onOpenCart: () => openCart(context),
+                            onQuickSale: () => _selectWorkspaceDestination(
+                              context,
+                              provider,
+                              1,
+                            ),
+                            onOpenCart: () =>
+                                _openWorkspaceCart(context),
                             onOpenBusiness: () => provider.setNavIndex(9),
                           ),
                   ),
@@ -173,10 +184,14 @@ class ResponsiveLayout extends StatelessWidget {
               selectedIndex: _bottomIndex(provider.selectedNavIndex),
               onSelect: (index) {
                 if (index == 4) {
-                  provider.setNavIndex(10);
+                  _selectWorkspaceDestination(context, provider, 10);
                   return;
                 }
-                provider.setNavIndex([0, 1, 2, 3][index]);
+                _selectWorkspaceDestination(
+                  context,
+                  provider,
+                  [0, 1, 2, 3][index],
+                );
               },
             )
           : null,
@@ -240,7 +255,11 @@ class ResponsiveLayout extends StatelessWidget {
                             item: _navItems[index],
                             selected: provider.selectedNavIndex == index,
                             onTap: () {
-                              provider.setNavIndex(index);
+                              _selectWorkspaceDestination(
+                                context,
+                                provider,
+                                index,
+                              );
                               Navigator.pop(sheetContext);
                             },
                           ),
@@ -270,6 +289,20 @@ class ResponsiveLayout extends StatelessWidget {
       ),
     );
   }
+}
+
+void _selectWorkspaceDestination(
+  BuildContext context,
+  AppProvider provider,
+  int index,
+) {
+  if (index == 1 && !requireActiveSubscription(context)) return;
+  provider.setNavIndex(index);
+}
+
+void _openWorkspaceCart(BuildContext context) {
+  if (!requireActiveSubscription(context)) return;
+  openCart(context);
 }
 
 class _MoreWorkspaceView extends StatelessWidget {
@@ -375,7 +408,8 @@ class _MoreWorkspaceView extends StatelessWidget {
                 _MoreQuickGrid(
                   indices: const [0, 1, 2, 3],
                   selectedIndex: provider.selectedNavIndex,
-                  onSelect: provider.setNavIndex,
+                  onSelect: (index) =>
+                      _selectWorkspaceDestination(context, provider, index),
                 ),
                 const SizedBox(height: 20),
                 Material(

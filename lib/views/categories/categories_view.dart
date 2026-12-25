@@ -10,6 +10,7 @@ import '../../services/adaptive_image_service.dart';
 import '../../services/api_service.dart';
 import '../../services/catalogue_service.dart';
 import '../../utils/quantity_utils.dart';
+import '../../utils/subscription_access.dart';
 import '../../widgets/adaptive_image_preview.dart';
 import '../../widgets/cart_checkout.dart';
 import '../../widgets/reference_catalogue_layout.dart';
@@ -210,6 +211,7 @@ class _CategoriesViewState extends State<CategoriesView> {
   }
 
   Future<void> _openCategoryEditor({Map<String, dynamic>? category}) async {
+    if (!requireActiveSubscription(context)) return;
     FocusManager.instance.primaryFocus?.unfocus();
     final saved = await Navigator.of(context).push<bool>(
       MaterialPageRoute(

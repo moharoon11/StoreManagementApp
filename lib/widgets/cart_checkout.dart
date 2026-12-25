@@ -11,6 +11,7 @@ import '../views/billing/checkout_screen.dart';
 import '../utils/quantity_utils.dart';
 import '../utils/money_format.dart';
 import '../utils/amount_range_input_formatter.dart';
+import '../utils/subscription_access.dart';
 import 'workspace_ui.dart';
 
 /// Shared cart + checkout building blocks used by both the Sell page and the
@@ -124,6 +125,7 @@ class CartSummaryBar extends StatelessWidget {
 /// Opens the cart for review — a dedicated mobile screen on phones and a
 /// centered dialog on wider layouts.
 Future<void> openCart(BuildContext context) async {
+  if (!requireActiveSubscription(context)) return;
   final provider = context.read<AppProvider>();
   if (provider.cartItems.isEmpty) return;
   final wide = MediaQuery.sizeOf(context).width >= 900;
