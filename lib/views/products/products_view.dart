@@ -143,45 +143,23 @@ class _ProductsViewState extends State<ProductsView> {
     String selectedUnit = 'Piece';
     String productImageUrl = '';
     bool isUploading = false;
+    bool isSaving = false;
     XFile? pickedImageFile;
 
     final addProductRoute = MaterialPageRoute<void>(
       builder: (ctx) => StatefulBuilder(
         builder: (context, setModalState) {
           Future<void> pickProductImage() async {
-            try {
-              final image = await AdaptiveImageService.pickForUser(
-                context,
-                sheetTitle: 'Add product image',
-                galleryLabel: 'Choose product image',
-              );
-              if (image == null) return;
+            final image = await AdaptiveImageService.pickForUser(
+              context,
+              sheetTitle: 'Add product image',
+              galleryLabel: 'Choose product image',
+            );
+            if (image == null) return;
 
-              setModalState(() {
-                pickedImageFile = image;
-                isUploading = true;
-              });
-
-              final url = await ApiService.uploadImage(image);
-              if (url != null) {
-                setModalState(() {
-                  productImageUrl = url;
-                  isUploading = false;
-                });
-              } else {
-                setModalState(() => isUploading = false);
-              }
-            } catch (e) {
-              setModalState(() => isUploading = false);
-              if (!context.mounted) return;
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(
-                    'Upload failed: ${e.toString().replaceAll("Exception: ", "")}',
-                  ),
-                ),
-              );
-            }
+            setModalState(() {
+              pickedImageFile = image;
+            });
           }
 
           Widget buildPair(Widget first, Widget second) {
@@ -417,7 +395,7 @@ class _ProductsViewState extends State<ProductsView> {
                       final action = SizedBox(
                         width: narrow ? double.infinity : 220,
                         child: FilledButton(
-                          onPressed: isUploading
+                          onPressed: (isUploading || isSaving)
                               ? null
                               : () async {
                                   if (nameController.text.trim().isEmpty ||
@@ -434,31 +412,44 @@ class _ProductsViewState extends State<ProductsView> {
                                     return;
                                   }
 
-                                  final body = <String, dynamic>{
-                                    'name': nameController.text.trim(),
-                                    'costPrice': double.tryParse(
-                                          costPriceController.text,
-                                        ) ??
-                                        0.0,
-                                    'sellingPrice': double.tryParse(
-                                          sellingPriceController.text,
-                                        ) ??
-                                        0.0,
-                                    'stockQuantity':
-                                        double.tryParse(stockController.text) ??
-                                            0,
-                                    'unit': selectedUnit,
-                                    'imageUrl': productImageUrl,
-                                  };
-
-                                  if (createNewCategory) {
-                                    body['newCategoryName'] =
-                                        newCatController.text.trim();
-                                  } else if (selectedCategory != null) {
-                                    body['categoryId'] = selectedCategory!;
-                                  }
-
+                                  setModalState(() => isSaving = true);
                                   try {
+                                    if (pickedImageFile != null) {
+                                      setModalState(() => isUploading = true);
+                                      final url = await ApiService.uploadImage(
+                                        pickedImageFile!,
+                                      );
+                                      if (url != null) {
+                                        productImageUrl = url;
+                                      }
+                                      pickedImageFile = null;
+                                      setModalState(() => isUploading = false);
+                                    }
+
+                                    final body = <String, dynamic>{
+                                      'name': nameController.text.trim(),
+                                      'costPrice': double.tryParse(
+                                            costPriceController.text,
+                                          ) ??
+                                          0.0,
+                                      'sellingPrice': double.tryParse(
+                                            sellingPriceController.text,
+                                          ) ??
+                                          0.0,
+                                      'stockQuantity': double.tryParse(
+                                              stockController.text) ??
+                                          0,
+                                      'unit': selectedUnit,
+                                      'imageUrl': productImageUrl,
+                                    };
+
+                                    if (createNewCategory) {
+                                      body['newCategoryName'] =
+                                          newCatController.text.trim();
+                                    } else if (selectedCategory != null) {
+                                      body['categoryId'] = selectedCategory!;
+                                    }
+
                                     await ApiService.post(
                                       ApiConfig.products,
                                       body,
@@ -467,6 +458,10 @@ class _ProductsViewState extends State<ProductsView> {
                                     await _fetchCategories();
                                     await _fetchProducts();
                                   } catch (error) {
+                                    setModalState(() {
+                                      isUploading = false;
+                                      isSaving = false;
+                                    });
                                     if (!context.mounted) return;
                                     ScaffoldMessenger.of(context).showSnackBar(
                                       SnackBar(
@@ -483,7 +478,9 @@ class _ProductsViewState extends State<ProductsView> {
                           child: Text(
                             isUploading
                                 ? 'Uploading image...'
-                                : 'Create product',
+                                : isSaving
+                                    ? 'Creating...'
+                                    : 'Create product',
                           ),
                         ),
                       );

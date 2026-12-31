@@ -436,30 +436,15 @@ class _CategoryEditorViewState extends State<_CategoryEditorView> {
   }
 
   Future<void> _pickImage() async {
-    try {
-      final image = await AdaptiveImageService.pickForUser(
-        context,
-        sheetTitle: 'Category image',
-        galleryLabel: 'Choose category image',
-      );
-      if (image == null || !mounted) return;
-      setState(() {
-        _pickedImage = image;
-        _isUploading = true;
-      });
-      final uploaded = await ApiService.uploadImage(image);
-      if (!mounted) return;
-      setState(() {
-        _imageUrl = uploaded ?? _imageUrl;
-        _isUploading = false;
-      });
-    } catch (error) {
-      if (!mounted) return;
-      setState(() => _isUploading = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not upload image: $error')),
-      );
-    }
+    final image = await AdaptiveImageService.pickForUser(
+      context,
+      sheetTitle: 'Category image',
+      galleryLabel: 'Choose category image',
+    );
+    if (image == null || !mounted) return;
+    setState(() {
+      _pickedImage = image;
+    });
   }
 
   Future<void> _save() async {
@@ -474,6 +459,15 @@ class _CategoryEditorViewState extends State<_CategoryEditorView> {
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() => _isSaving = true);
     try {
+      if (_pickedImage != null) {
+        setState(() => _isUploading = true);
+        final uploaded = await ApiService.uploadImage(_pickedImage!);
+        if (uploaded != null) {
+          _imageUrl = uploaded;
+        }
+        _pickedImage = null;
+        if (mounted) setState(() => _isUploading = false);
+      }
       final body = <String, dynamic>{'name': name, 'imageUrl': _imageUrl};
       final response = _isEditing
           ? await ApiService.put(
@@ -487,7 +481,10 @@ class _CategoryEditorViewState extends State<_CategoryEditorView> {
       if (mounted) Navigator.of(context).pop(true);
     } catch (error) {
       if (!mounted) return;
-      setState(() => _isSaving = false);
+      setState(() {
+        _isUploading = false;
+        _isSaving = false;
+      });
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(error.toString().replaceFirst('Exception: ', '')),

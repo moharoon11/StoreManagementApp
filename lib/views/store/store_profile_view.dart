@@ -88,38 +88,16 @@ class _StoreProfileViewState extends State<StoreProfileView> {
   }
 
   Future<void> _pickLogo() async {
-    try {
-      final image = await AdaptiveImageService.pickForUser(
-        context,
-        sheetTitle: 'Store logo',
-        galleryLabel: 'Choose logo image',
-      );
-      if (image == null) return;
+    final image = await AdaptiveImageService.pickForUser(
+      context,
+      sheetTitle: 'Store logo',
+      galleryLabel: 'Choose logo image',
+    );
+    if (image == null || !mounted) return;
 
-      setState(() {
-        _pickedLogoFile = image;
-        _isUploadingLogo = true;
-      });
-
-      final url = await ApiService.uploadImage(image);
-      if (url != null && mounted) {
-        setState(() {
-          _logoUrl = url;
-          _isUploadingLogo = false;
-        });
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() => _isUploadingLogo = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'Logo upload failed: ${e.toString().replaceAll("Exception: ", "")}',
-            ),
-          ),
-        );
-      }
-    }
+    setState(() {
+      _pickedLogoFile = image;
+    });
   }
 
   Future<void> _saveProfile() async {
@@ -149,6 +127,16 @@ class _StoreProfileViewState extends State<StoreProfileView> {
 
     setState(() => _isSaving = true);
     try {
+      if (_pickedLogoFile != null) {
+        setState(() => _isUploadingLogo = true);
+        final url = await ApiService.uploadImage(_pickedLogoFile!);
+        if (url != null) {
+          _logoUrl = url;
+        }
+        _pickedLogoFile = null;
+        if (mounted) setState(() => _isUploadingLogo = false);
+      }
+
       final res = await ApiService.post(ApiConfig.storeProfile, {
         'storeName': _storeNameController.text.trim(),
         'ownerName': _ownerNameController.text.trim(),
@@ -182,6 +170,7 @@ class _StoreProfileViewState extends State<StoreProfileView> {
       }
     } catch (e) {
       if (mounted) {
+        setState(() => _isUploadingLogo = false);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content:
@@ -190,7 +179,12 @@ class _StoreProfileViewState extends State<StoreProfileView> {
         );
       }
     }
-    if (mounted) setState(() => _isSaving = false);
+    if (mounted) {
+      setState(() {
+        _isUploadingLogo = false;
+        _isSaving = false;
+      });
+    }
   }
 
   @override
@@ -315,7 +309,10 @@ class _StoreProfileViewState extends State<StoreProfileView> {
           action: widget.setupRequired
               ? null
               : OutlinedButton.icon(
-                  onPressed: () => setState(() => _showEditor = false),
+                  onPressed: () => setState(() {
+                    _pickedLogoFile = null;
+                    _showEditor = false;
+                  }),
                   icon: const Icon(Icons.arrow_back_rounded, size: 18),
                   label: const Text('Back'),
                 ),

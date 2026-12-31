@@ -64,40 +64,16 @@ class _ProductEditViewState extends State<ProductEditView> {
   }
 
   Future<void> _pickImage() async {
-    try {
-      final image = await AdaptiveImageService.pickForUser(
-        context,
-        sheetTitle: 'Product image',
-        galleryLabel: 'Choose product image',
-      );
-      if (image == null) return;
+    final image = await AdaptiveImageService.pickForUser(
+      context,
+      sheetTitle: 'Product image',
+      galleryLabel: 'Choose product image',
+    );
+    if (image == null || !mounted) return;
 
-      setState(() {
-        _pickedImageFile = image;
-        _isUploading = true;
-      });
-
-      final url = await ApiService.uploadImage(image);
-      if (url != null && mounted) {
-        setState(() {
-          _productImageUrl = url;
-          _isUploading = false;
-        });
-      } else if (mounted) {
-        setState(() => _isUploading = false);
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() => _isUploading = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'Upload failed: ${e.toString().replaceAll('Exception: ', '')}',
-            ),
-          ),
-        );
-      }
-    }
+    setState(() {
+      _pickedImageFile = image;
+    });
   }
 
   Future<void> _updateProduct() async {
@@ -113,17 +89,27 @@ class _ProductEditViewState extends State<ProductEditView> {
 
     setState(() => _isLoading = true);
 
-    final body = {
-      'name': _nameController.text.trim(),
-      'costPrice': double.tryParse(_costPriceController.text) ?? 0.0,
-      'sellingPrice': double.tryParse(_sellingPriceController.text) ?? 0.0,
-      'stockQuantity': double.tryParse(_stockController.text) ?? 0.0,
-      'unit': _selectedUnit,
-      'imageUrl': _productImageUrl,
-      if (_selectedCategory != null) 'categoryId': _selectedCategory!,
-    };
-
     try {
+      if (_pickedImageFile != null) {
+        setState(() => _isUploading = true);
+        final url = await ApiService.uploadImage(_pickedImageFile!);
+        if (url != null) {
+          _productImageUrl = url;
+        }
+        _pickedImageFile = null;
+        if (mounted) setState(() => _isUploading = false);
+      }
+
+      final body = {
+        'name': _nameController.text.trim(),
+        'costPrice': double.tryParse(_costPriceController.text) ?? 0.0,
+        'sellingPrice': double.tryParse(_sellingPriceController.text) ?? 0.0,
+        'stockQuantity': double.tryParse(_stockController.text) ?? 0.0,
+        'unit': _selectedUnit,
+        'imageUrl': _productImageUrl,
+        if (_selectedCategory != null) 'categoryId': _selectedCategory!,
+      };
+
       final res = await ApiService.put(
         '${ApiConfig.products}/${widget.product['id']}',
         body,
@@ -139,6 +125,7 @@ class _ProductEditViewState extends State<ProductEditView> {
       }
     } catch (e) {
       if (mounted) {
+        setState(() => _isUploading = false);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(e.toString().replaceAll('Exception: ', '')),
@@ -147,7 +134,10 @@ class _ProductEditViewState extends State<ProductEditView> {
       }
     } finally {
       if (mounted) {
-        setState(() => _isLoading = false);
+        setState(() {
+          _isUploading = false;
+          _isLoading = false;
+        });
       }
     }
   }
