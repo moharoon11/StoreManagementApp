@@ -194,6 +194,19 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     });
   }
 
+  void _clearCustomer() {
+    _customerSearchDebounce?.cancel();
+    _suppressSuggestions = true;
+    setState(() {
+      _nameController.clear();
+      _mobileController.clear();
+      _customerSuggestions = const [];
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _suppressSuggestions = false;
+    });
+  }
+
   Future<void> _openCustomerPicker() async {
     if (_savedCustomers.isEmpty) {
       await _loadSavedCustomers(forceRefresh: true);
@@ -800,6 +813,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                         isSearchingCustomers: _isSearchingCustomers,
                         onCustomerQueryChanged: _updateCustomerSuggestions,
                         onSelectCustomer: _applyCustomer,
+                        onClearCustomer: _clearCustomer,
                         onOpenCustomerPicker: _openCustomerPicker,
                         amountReceivedController: _amountReceivedController,
                         invoiceDate: _invoiceDate,
@@ -1047,6 +1061,7 @@ class _CheckoutDetailsPanel extends StatelessWidget {
     required this.isSearchingCustomers,
     required this.onCustomerQueryChanged,
     required this.onSelectCustomer,
+    required this.onClearCustomer,
     required this.onOpenCustomerPicker,
     required this.amountReceivedController,
     required this.invoiceDate,
@@ -1072,6 +1087,7 @@ class _CheckoutDetailsPanel extends StatelessWidget {
   final bool isSearchingCustomers;
   final ValueChanged<String> onCustomerQueryChanged;
   final ValueChanged<Map<String, dynamic>> onSelectCustomer;
+  final VoidCallback onClearCustomer;
   final VoidCallback onOpenCustomerPicker;
   final TextEditingController amountReceivedController;
   final DateTime invoiceDate;
@@ -1096,10 +1112,27 @@ class _CheckoutDetailsPanel extends StatelessWidget {
         SectionPanel(
           title: 'Customer details',
           subtitle: 'Customer info for today\'s sale.',
-          action: TextButton.icon(
-            onPressed: onOpenCustomerPicker,
-            icon: const Icon(Icons.contacts_outlined, size: 18),
-            label: const Text('Saved'),
+          action: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (nameController.text.isNotEmpty ||
+                  mobileController.text.isNotEmpty)
+                IconButton(
+                  tooltip: 'Clear customer',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: onClearCustomer,
+                  icon: Icon(
+                    Icons.clear_rounded,
+                    size: 18,
+                    color: scheme.error,
+                  ),
+                ),
+              TextButton.icon(
+                onPressed: onOpenCustomerPicker,
+                icon: const Icon(Icons.contacts_outlined, size: 18),
+                label: const Text('Saved'),
+              ),
+            ],
           ),
           child: Column(
             children: [
@@ -1108,9 +1141,21 @@ class _CheckoutDetailsPanel extends StatelessWidget {
                 focusNode: nameFocus,
                 textCapitalization: TextCapitalization.words,
                 onChanged: onCustomerQueryChanged,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: 'Customer name (optional)',
-                  prefixIcon: Icon(Icons.person_outline_rounded),
+                  prefixIcon: const Icon(Icons.person_outline_rounded),
+                  suffixIcon: nameController.text.isEmpty
+                      ? null
+                      : IconButton(
+                          tooltip: 'Clear name',
+                          icon: const Icon(Icons.close_rounded, size: 18),
+                          onPressed: () {
+                            nameController.clear();
+                            onCustomerQueryChanged(
+                              mobileController.text.trim(),
+                            );
+                          },
+                        ),
                 ),
               ),
               const SizedBox(height: 12),
@@ -1131,7 +1176,18 @@ class _CheckoutDetailsPanel extends StatelessWidget {
                             child: CircularProgressIndicator(strokeWidth: 2),
                           ),
                         )
-                      : null,
+                      : mobileController.text.isEmpty
+                          ? null
+                          : IconButton(
+                              tooltip: 'Clear mobile number',
+                              icon: const Icon(Icons.close_rounded, size: 18),
+                              onPressed: () {
+                                mobileController.clear();
+                                onCustomerQueryChanged(
+                                  nameController.text.trim(),
+                                );
+                              },
+                            ),
                 ),
                 validator: (value) {
                   final mobile = (value ?? '').trim();
