@@ -441,12 +441,10 @@ class CartPanel extends StatelessWidget {
                       fullBleed ? 12 : 0,
                     ),
                     itemCount: provider.cartItems.length,
-                    separatorBuilder: (_, __) => Padding(
-                      padding: const EdgeInsets.only(top: 4, bottom: 1),
-                      child: Divider(
-                        height: 1,
-                        color: scheme.outlineVariant,
-                      ),
+                    separatorBuilder: (_, __) => Divider(
+                      height: 1,
+                      thickness: 1,
+                      color: scheme.outlineVariant.withValues(alpha: 0.7),
                     ),
                     itemBuilder: (_, index) {
                       final item = provider.cartItems.values.elementAt(index);
@@ -604,54 +602,68 @@ class _CartLine extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final unitPrice = (product['sellingPrice'] as num).toDouble();
     final lineTotal = formatMoney(unitPrice * quantity);
+    final unit = productUnit(product);
     final controls = Container(
-      padding: const EdgeInsets.all(2),
+      height: 28,
       decoration: BoxDecoration(
-        color: scheme.surface,
-        borderRadius: BorderRadius.circular(9),
-        border: Border.all(color: scheme.outlineVariant.withValues(alpha: .7)),
+        color: scheme.surfaceContainerLowest,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: scheme.outlineVariant),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          IconButton(
-            onPressed: onDecrease,
-            constraints: const BoxConstraints.tightFor(width: 30, height: 30),
-            padding: EdgeInsets.zero,
-            visualDensity: VisualDensity.compact,
-            icon: const Icon(Icons.remove_rounded, size: 18),
+          InkWell(
+            onTap: onDecrease,
+            borderRadius: const BorderRadius.horizontal(
+              left: Radius.circular(7),
+            ),
+            child: const SizedBox(
+              width: 28,
+              height: 28,
+              child: Icon(Icons.remove_rounded, size: 16),
+            ),
           ),
           Tooltip(
             message: 'Tap to edit quantity',
             child: InkWell(
               onTap: onEdit,
-              borderRadius: BorderRadius.circular(6),
               child: Container(
-                width: 18,
-                height: 14,
+                constraints: const BoxConstraints(minWidth: 26),
+                height: 28,
+                padding: const EdgeInsets.symmetric(horizontal: 4),
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: scheme.surface,
-                  borderRadius: BorderRadius.circular(6),
+                  border: Border.symmetric(
+                    vertical: BorderSide(
+                      color: scheme.outlineVariant.withValues(alpha: 0.7),
+                    ),
+                  ),
                 ),
                 child: Text(
                   formatQuantity(quantity),
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
                         fontWeight: FontWeight.w700,
+                        color: scheme.onSurface,
                       ),
                 ),
               ),
             ),
           ),
-          IconButton(
-            onPressed: onIncrease,
-            constraints: const BoxConstraints.tightFor(width: 30, height: 30),
-            padding: EdgeInsets.zero,
-            visualDensity: VisualDensity.compact,
-            icon: Icon(
-              Icons.add_rounded,
-              size: 18,
-              color: scheme.primary,
+          InkWell(
+            onTap: onIncrease,
+            borderRadius: const BorderRadius.horizontal(
+              right: Radius.circular(7),
+            ),
+            child: SizedBox(
+              width: 28,
+              height: 28,
+              child: Icon(
+                Icons.add_rounded,
+                size: 16,
+                color: scheme.primary,
+              ),
             ),
           ),
         ],
@@ -659,8 +671,9 @@ class _CartLine extends StatelessWidget {
     );
 
     return Padding(
-      padding: EdgeInsets.zero,
+      padding: const EdgeInsets.symmetric(vertical: 8),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
@@ -672,44 +685,58 @@ class _CartLine extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.titleSmall?.copyWith(
                         fontWeight: FontWeight.w700,
+                        fontSize: 13.5,
+                        height: 1.2,
                       ),
                 ),
               ),
-              IconButton(
-                tooltip: 'Remove item',
-                onPressed: onRemove,
-                constraints:
-                    const BoxConstraints.tightFor(width: 32, height: 32),
-                padding: EdgeInsets.zero,
-                visualDensity: VisualDensity.compact,
-                icon: Icon(Icons.delete_outline_rounded,
-                    size: 18, color: scheme.error),
-              ),
-            ],
-          ),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  '₹${formatMoney(unitPrice)}  ·  ×${formatQuantity(quantity)} ${productUnit(product)}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
-                ),
-              ),
+              const SizedBox(width: 8),
               Text(
                 '₹$lineTotal',
                 style: Theme.of(context).textTheme.titleSmall?.copyWith(
                       color: scheme.primary,
                       fontWeight: FontWeight.w800,
+                      fontSize: 13.5,
+                      height: 1.2,
                     ),
+              ),
+              const SizedBox(width: 4),
+              Tooltip(
+                message: 'Remove item',
+                child: InkWell(
+                  onTap: onRemove,
+                  borderRadius: BorderRadius.circular(6),
+                  child: Padding(
+                    padding: const EdgeInsets.all(3),
+                    child: Icon(
+                      Icons.close_rounded,
+                      size: 16,
+                      color: scheme.error.withValues(alpha: 0.8),
+                    ),
+                  ),
+                ),
               ),
             ],
           ),
           const SizedBox(height: 5),
-          controls,
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '₹${formatMoney(unitPrice)} / $unit',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                        fontSize: 11.5,
+                        height: 1.2,
+                      ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              controls,
+            ],
+          ),
         ],
       ),
     );
