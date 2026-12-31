@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:printing/printing.dart';
@@ -38,6 +40,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
   final _mobileController = TextEditingController();
+  final _nameFocus = FocusNode();
+  final _mobileFocus = FocusNode();
   late final TextEditingController _amountReceivedController;
   final _discountController = TextEditingController();
 
@@ -45,6 +49,12 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   bool _isReceived = true;
   bool _isProcessing = false;
   _DiscountType _discountType = _DiscountType.amount;
+
+  List<Map<String, dynamic>> _savedCustomers = const [];
+  List<Map<String, dynamic>> _customerSuggestions = const [];
+  bool _isSearchingCustomers = false;
+  bool _suppressSuggestions = false;
+  Timer? _customerSearchDebounce;
 
   static const _paidColor = Color(0xFF2E7D32);
 
@@ -64,15 +74,142 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         : Provider.of<AppProvider>(context, listen: false).cartTotal;
     _amountReceivedController =
         TextEditingController(text: total.toStringAsFixed(2));
+    _nameFocus.addListener(_onCustomerFocusChanged);
+    _mobileFocus.addListener(_onCustomerFocusChanged);
+    _loadSavedCustomers();
   }
 
   @override
   void dispose() {
+    _customerSearchDebounce?.cancel();
+    _nameFocus
+      ..removeListener(_onCustomerFocusChanged)
+      ..dispose();
+    _mobileFocus
+      ..removeListener(_onCustomerFocusChanged)
+      ..dispose();
     _nameController.dispose();
     _mobileController.dispose();
     _amountReceivedController.dispose();
     _discountController.dispose();
     super.dispose();
+  }
+
+  void _onCustomerFocusChanged() {
+    if (!mounted) return;
+    if (!_nameFocus.hasFocus && !_mobileFocus.hasFocus) {
+      if (_customerSuggestions.isNotEmpty) {
+        setState(() => _customerSuggestions = const []);
+      }
+      return;
+    }
+    if (_suppressSuggestions) return;
+    final query = _nameFocus.hasFocus
+        ? _nameController.text.trim()
+        : _mobileController.text.trim();
+    _updateCustomerSuggestions(query, allowRemote: false);
+  }
+
+  Future<void> _loadSavedCustomers({bool forceRefresh = false}) async {
+    try {
+      final res = await ApiService.getCached(
+        ApiConfig.customers,
+        queryParameters: const {'limit': '30'},
+        ttl: const Duration(minutes: 2),
+        forceRefresh: forceRefresh,
+      );
+      if (res is Map && res['success'] == true && res['data'] is List) {
+        final items = (res['data'] as List)
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList();
+        if (!mounted) return;
+        setState(() => _savedCustomers = items);
+      }
+    } catch (_) {
+      // Customer history is a convenience shortcut; checkout works without it.
+    }
+  }
+
+  List<Map<String, dynamic>> _filterLocalCustomers(String query) {
+    final trimmed = query.trim().toLowerCase();
+    if (trimmed.isEmpty) return _savedCustomers.take(5).toList();
+    final digits = trimmed.replaceAll(RegExp(r'\D'), '');
+    return _savedCustomers.where((c) {
+      final name = (c['customerName'] ?? '').toString().toLowerCase();
+      final phone = (c['customerMobileNumber'] ?? '').toString().toLowerCase();
+      final phoneDigits = phone.replaceAll(RegExp(r'\D'), '');
+      return name.contains(trimmed) ||
+          phone.contains(trimmed) ||
+          (digits.isNotEmpty && phoneDigits.contains(digits));
+    }).take(5).toList();
+  }
+
+  void _updateCustomerSuggestions(String query, {bool allowRemote = true}) {
+    if (_suppressSuggestions) return;
+    final localMatches = _filterLocalCustomers(query);
+    setState(() => _customerSuggestions = localMatches);
+
+    if (!allowRemote) return;
+    _customerSearchDebounce?.cancel();
+    final trimmed = query.trim();
+    if (trimmed.length < 2) return;
+    _customerSearchDebounce = Timer(const Duration(milliseconds: 280), () async {
+      if (!mounted || _suppressSuggestions) return;
+      setState(() => _isSearchingCustomers = true);
+      try {
+        final res = await ApiService.get(
+          ApiConfig.customers,
+          queryParameters: {'search': trimmed, 'limit': '8'},
+        );
+        if (!mounted || _suppressSuggestions) return;
+        if (res is Map && res['success'] == true && res['data'] is List) {
+          final remote = (res['data'] as List)
+              .whereType<Map>()
+              .map((e) => Map<String, dynamic>.from(e))
+              .toList();
+          setState(() => _customerSuggestions = remote.take(5).toList());
+        }
+      } catch (_) {
+        // Keep local matches if the network call fails.
+      } finally {
+        if (mounted) setState(() => _isSearchingCustomers = false);
+      }
+    });
+  }
+
+  void _applyCustomer(Map<String, dynamic> customer) {
+    final name = (customer['customerName'] ?? '').toString().trim();
+    final mobile = (customer['customerMobileNumber'] ?? '').toString().trim();
+    _suppressSuggestions = true;
+    _customerSearchDebounce?.cancel();
+    setState(() {
+      _nameController.text = name;
+      _mobileController.text = mobile;
+      _customerSuggestions = const [];
+    });
+    FocusScope.of(context).unfocus();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _suppressSuggestions = false;
+    });
+  }
+
+  Future<void> _openCustomerPicker() async {
+    if (_savedCustomers.isEmpty) {
+      await _loadSavedCustomers(forceRefresh: true);
+    }
+    if (!mounted) return;
+    final selected = await showModalBottomSheet<Map<String, dynamic>>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => _CustomerPickerSheet(
+        initialCustomers: _savedCustomers,
+      ),
+    );
+    if (selected != null && mounted) {
+      _applyCustomer(selected);
+    }
   }
 
   double get _grandTotalValue => widget.isManual
@@ -657,6 +794,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                       final details = _CheckoutDetailsPanel(
                         nameController: _nameController,
                         mobileController: _mobileController,
+                        nameFocus: _nameFocus,
+                        mobileFocus: _mobileFocus,
+                        customerSuggestions: _customerSuggestions,
+                        isSearchingCustomers: _isSearchingCustomers,
+                        onCustomerQueryChanged: _updateCustomerSuggestions,
+                        onSelectCustomer: _applyCustomer,
+                        onOpenCustomerPicker: _openCustomerPicker,
                         amountReceivedController: _amountReceivedController,
                         invoiceDate: _invoiceDate,
                         isReceived: _isReceived,
@@ -897,6 +1041,13 @@ class _CheckoutDetailsPanel extends StatelessWidget {
   const _CheckoutDetailsPanel({
     required this.nameController,
     required this.mobileController,
+    required this.nameFocus,
+    required this.mobileFocus,
+    required this.customerSuggestions,
+    required this.isSearchingCustomers,
+    required this.onCustomerQueryChanged,
+    required this.onSelectCustomer,
+    required this.onOpenCustomerPicker,
     required this.amountReceivedController,
     required this.invoiceDate,
     required this.isReceived,
@@ -915,6 +1066,13 @@ class _CheckoutDetailsPanel extends StatelessWidget {
 
   final TextEditingController nameController;
   final TextEditingController mobileController;
+  final FocusNode nameFocus;
+  final FocusNode mobileFocus;
+  final List<Map<String, dynamic>> customerSuggestions;
+  final bool isSearchingCustomers;
+  final ValueChanged<String> onCustomerQueryChanged;
+  final ValueChanged<Map<String, dynamic>> onSelectCustomer;
+  final VoidCallback onOpenCustomerPicker;
   final TextEditingController amountReceivedController;
   final DateTime invoiceDate;
   final bool isReceived;
@@ -938,11 +1096,18 @@ class _CheckoutDetailsPanel extends StatelessWidget {
         SectionPanel(
           title: 'Customer details',
           subtitle: 'Customer info for today\'s sale.',
+          action: TextButton.icon(
+            onPressed: onOpenCustomerPicker,
+            icon: const Icon(Icons.contacts_outlined, size: 18),
+            label: const Text('Saved'),
+          ),
           child: Column(
             children: [
               TextFormField(
                 controller: nameController,
+                focusNode: nameFocus,
                 textCapitalization: TextCapitalization.words,
+                onChanged: onCustomerQueryChanged,
                 decoration: const InputDecoration(
                   labelText: 'Customer name (optional)',
                   prefixIcon: Icon(Icons.person_outline_rounded),
@@ -951,10 +1116,22 @@ class _CheckoutDetailsPanel extends StatelessWidget {
               const SizedBox(height: 12),
               TextFormField(
                 controller: mobileController,
+                focusNode: mobileFocus,
                 keyboardType: TextInputType.phone,
-                decoration: const InputDecoration(
+                onChanged: onCustomerQueryChanged,
+                decoration: InputDecoration(
                   labelText: 'Customer mobile number',
-                  prefixIcon: Icon(Icons.phone_outlined),
+                  prefixIcon: const Icon(Icons.phone_outlined),
+                  suffixIcon: isSearchingCustomers
+                      ? const Padding(
+                          padding: EdgeInsets.all(14),
+                          child: SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
+                        )
+                      : null,
                 ),
                 validator: (value) {
                   final mobile = (value ?? '').trim();
@@ -967,6 +1144,32 @@ class _CheckoutDetailsPanel extends StatelessWidget {
                   return null;
                 },
               ),
+              if (customerSuggestions.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Container(
+                  decoration: BoxDecoration(
+                    color: scheme.surfaceContainerLowest,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: scheme.outlineVariant),
+                  ),
+                  child: Column(
+                    children: [
+                      for (var i = 0; i < customerSuggestions.length; i++) ...[
+                        _CustomerSuggestionRow(
+                          customer: customerSuggestions[i],
+                          onTap: () => onSelectCustomer(customerSuggestions[i]),
+                        ),
+                        if (i != customerSuggestions.length - 1)
+                          Divider(
+                            height: 1,
+                            thickness: 1,
+                            color: scheme.outlineVariant.withValues(alpha: 0.7),
+                          ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
               const SizedBox(height: 12),
               InputDecorator(
                 decoration: const InputDecoration(
@@ -1388,6 +1591,251 @@ class _InvoiceActionButton extends StatelessWidget {
       },
       icon: Icon(icon, color: color, size: 18),
       label: Text(label, style: TextStyle(color: color)),
+    );
+  }
+}
+
+class _CustomerSuggestionRow extends StatelessWidget {
+  const _CustomerSuggestionRow({
+    required this.customer,
+    required this.onTap,
+  });
+
+  final Map<String, dynamic> customer;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final rawName = (customer['customerName'] ?? '').toString().trim();
+    final mobile = (customer['customerMobileNumber'] ?? '').toString().trim();
+    final name = rawName.isEmpty ? mobile : rawName;
+    final count = (customer['invoiceCount'] as num?)?.toInt() ?? 0;
+
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+        child: Row(
+          children: [
+            CircleAvatar(
+              radius: 15,
+              backgroundColor: scheme.primaryContainer,
+              child: Icon(
+                Icons.person_outline_rounded,
+                size: 16,
+                color: scheme.primary,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                  ),
+                  if (rawName.isNotEmpty)
+                    Text(
+                      mobile,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                    ),
+                ],
+              ),
+            ),
+            if (count > 0)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                decoration: BoxDecoration(
+                  color: scheme.secondary.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text(
+                  '$count ${count == 1 ? 'bill' : 'bills'}',
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w700,
+                    color: scheme.secondary,
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _CustomerPickerSheet extends StatefulWidget {
+  const _CustomerPickerSheet({required this.initialCustomers});
+
+  final List<Map<String, dynamic>> initialCustomers;
+
+  @override
+  State<_CustomerPickerSheet> createState() => _CustomerPickerSheetState();
+}
+
+class _CustomerPickerSheetState extends State<_CustomerPickerSheet> {
+  final _searchController = TextEditingController();
+  late List<Map<String, dynamic>> _customers;
+  bool _isLoading = false;
+  Timer? _debounce;
+
+  @override
+  void initState() {
+    super.initState();
+    _customers = List<Map<String, dynamic>>.from(widget.initialCustomers);
+  }
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  void _onSearchChanged(String value) {
+    _debounce?.cancel();
+    final trimmed = value.trim();
+    if (trimmed.isEmpty) {
+      setState(() {
+        _customers = List<Map<String, dynamic>>.from(widget.initialCustomers);
+        _isLoading = false;
+      });
+      return;
+    }
+
+    _debounce = Timer(const Duration(milliseconds: 280), () async {
+      if (!mounted) return;
+      setState(() => _isLoading = true);
+      try {
+        final res = await ApiService.get(
+          ApiConfig.customers,
+          queryParameters: {'search': trimmed, 'limit': '30'},
+        );
+        if (!mounted) return;
+        if (res is Map && res['success'] == true && res['data'] is List) {
+          setState(() {
+            _customers = (res['data'] as List)
+                .whereType<Map>()
+                .map((e) => Map<String, dynamic>.from(e))
+                .toList();
+          });
+        }
+      } catch (_) {
+        // Fallback to local filtering when offline.
+        final q = trimmed.toLowerCase();
+        final digits = q.replaceAll(RegExp(r'\D'), '');
+        if (mounted) {
+          setState(() {
+            _customers = widget.initialCustomers.where((c) {
+              final name =
+                  (c['customerName'] ?? '').toString().toLowerCase();
+              final phone =
+                  (c['customerMobileNumber'] ?? '').toString().toLowerCase();
+              final phoneDigits = phone.replaceAll(RegExp(r'\D'), '');
+              return name.contains(q) ||
+                  phone.contains(q) ||
+                  (digits.isNotEmpty && phoneDigits.contains(digits));
+            }).toList();
+          });
+        }
+      } finally {
+        if (mounted) setState(() => _isLoading = false);
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final viewInsets = MediaQuery.viewInsetsOf(context).bottom;
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(16, 0, 16, viewInsets + 16),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(context).height * 0.72,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Saved customers',
+                style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Tap a customer to auto-fill name and mobile number.',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _searchController,
+                onChanged: _onSearchChanged,
+                textInputAction: TextInputAction.search,
+                decoration: InputDecoration(
+                  hintText: 'Search by name or mobile number',
+                  prefixIcon: const Icon(Icons.search_rounded),
+                  suffixIcon: _searchController.text.isEmpty
+                      ? null
+                      : IconButton(
+                          icon: const Icon(Icons.close_rounded, size: 18),
+                          onPressed: () {
+                            _searchController.clear();
+                            _onSearchChanged('');
+                          },
+                        ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Expanded(
+                child: _isLoading
+                    ? const Center(child: CircularProgressIndicator())
+                    : _customers.isEmpty
+                        ? Center(
+                            child: Text(
+                              'No matching customers found.',
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .bodyMedium
+                                  ?.copyWith(color: scheme.onSurfaceVariant),
+                            ),
+                          )
+                        : ListView.separated(
+                            itemCount: _customers.length,
+                            separatorBuilder: (_, __) => Divider(
+                              height: 1,
+                              color: scheme.outlineVariant.withValues(alpha: 0.7),
+                            ),
+                            itemBuilder: (_, index) {
+                              final customer = _customers[index];
+                              return _CustomerSuggestionRow(
+                                customer: customer,
+                                onTap: () => Navigator.pop(context, customer),
+                              );
+                            },
+                          ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
