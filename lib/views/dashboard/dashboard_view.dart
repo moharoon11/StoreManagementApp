@@ -91,7 +91,7 @@ class _DashboardViewState extends State<DashboardView> {
     }
 
     final provider = context.watch<AppProvider>();
-    final hour = DateTime.now().hour;
+    final hour = istNow().hour;
     final greeting = hour < 12
         ? 'Good morning'
         : hour < 17
@@ -112,7 +112,7 @@ class _DashboardViewState extends State<DashboardView> {
 
     return WorkspacePage(
       child: RefreshIndicator(
-        onRefresh: _loadDashboard,
+        onRefresh: () => _loadDashboard(forceRefresh: true),
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
           children: [
@@ -898,6 +898,38 @@ class _SalesBarChartState extends State<_SalesBarChart> {
     'Dec',
   ];
 
+  static const _weekdays = [
+    'Mon',
+    'Tue',
+    'Wed',
+    'Thu',
+    'Fri',
+    'Sat',
+    'Sun',
+  ];
+
+  double _parseSalesAmount(dynamic value) {
+    if (value is num) return value.toDouble();
+    return double.tryParse(value?.toString() ?? '') ?? 0.0;
+  }
+
+  DateTime _parseTrendDate(dynamic entry, DateTime fallback) {
+    if (entry is Map) {
+      final raw = entry['date'] ?? entry['saleDate'] ?? entry['day'];
+      final parsed = parseApiDateTime(raw);
+      if (parsed != null) return parsed;
+    }
+    return fallback;
+  }
+
+  String _resolveDayLabel(dynamic entry, DateTime date) {
+    if (entry is Map) {
+      final rawLabel = (entry['dateLabel'] ?? '').toString().trim();
+      if (rawLabel.isNotEmpty) return rawLabel;
+    }
+    return _weekdays[date.weekday - 1];
+  }
+
   String _formatBarAmount(double value) {
     if (value <= 0) return '₹0';
     if (value >= 100000) {
@@ -939,20 +971,26 @@ class _SalesBarChartState extends State<_SalesBarChart> {
     }
 
     final count = widget.salesTrend.length;
-    final today = DateTime.now();
+    final today = istNow();
     final values = <double>[];
+    final dates = <DateTime>[];
+    final dayLabels = <String>[];
     double maxVal = 0;
     for (var i = 0; i < count; i++) {
-      final val =
-          (widget.salesTrend[i]['totalSales'] as num?)?.toDouble() ?? 0.0;
+      final entry = widget.salesTrend[i];
+      final val = entry is Map ? _parseSalesAmount(entry['totalSales']) : 0.0;
+      final fallbackDate = today.subtract(Duration(days: count - 1 - i));
+      final date = _parseTrendDate(entry, fallbackDate);
       values.add(val);
+      dates.add(date);
+      dayLabels.add(_resolveDayLabel(entry, date));
       if (val > maxVal) maxVal = val;
     }
 
     final selected = _selectedIndex != null && _selectedIndex! < count
         ? _selectedIndex!
         : count - 1;
-    final selectedDate = today.subtract(Duration(days: count - 1 - selected));
+    final selectedDate = dates[selected];
     final selectedAmount = values[selected];
 
     return Column(
@@ -1024,15 +1062,16 @@ class _SalesBarChartState extends State<_SalesBarChart> {
                       for (var i = 0; i < count; i++) ...[
                         Expanded(
                           child: _BarColumn(
-                            date: today.subtract(Duration(days: count - 1 - i)),
-                            dayLabel: (widget.salesTrend[i]['dateLabel'] ?? '')
-                                .toString(),
+                            date: dates[i],
+                            dayLabel: dayLabels[i],
                             amountLabel: _formatBarAmount(values[i]),
                             fraction: maxVal > 0
                                 ? (values[i] / maxVal).clamp(0.0, 1.0)
                                 : 0.0,
                             maxBarHeight: maxBarHeight,
-                            isToday: i == count - 1,
+                            isToday: dates[i].year == today.year &&
+                                dates[i].month == today.month &&
+                                dates[i].day == today.day,
                             isSelected: i == selected,
                             hasSales: values[i] > 0,
                             compact: widget.compact,

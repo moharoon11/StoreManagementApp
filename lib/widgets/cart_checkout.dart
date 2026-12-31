@@ -172,9 +172,13 @@ class _CartScreenState extends State<_CartScreen> {
       });
     }
 
+    final scheme = Theme.of(context).colorScheme;
     return Scaffold(
+      backgroundColor: scheme.surface,
       appBar: AppBar(
-        toolbarHeight: 56,
+        toolbarHeight: 54,
+        backgroundColor: scheme.surface,
+        surfaceTintColor: Colors.transparent,
         title: const Text('Current sale'),
         actions: [
           if (provider.cartItems.isNotEmpty)
@@ -185,20 +189,19 @@ class _CartScreenState extends State<_CartScreen> {
             ),
           const SizedBox(width: 8),
         ],
-      ),
-      body: WorkspaceBackdrop(
-        child: WorkspacePage(
-          child: Column(
-            children: [
-              Expanded(
-                child: CartPanel(
-                  pageContext: context,
-                  replaceWithCheckout: true,
-                ),
-              ),
-            ],
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Divider(
+            height: 1,
+            thickness: 1,
+            color: scheme.outlineVariant,
           ),
         ),
+      ),
+      body: CartPanel(
+        pageContext: context,
+        replaceWithCheckout: true,
+        fullBleed: true,
       ),
     );
   }
@@ -342,6 +345,7 @@ class CartPanel extends StatelessWidget {
     required this.pageContext,
     this.closeOverlayOnCheckout = false,
     this.replaceWithCheckout = false,
+    this.fullBleed = false,
   });
 
   /// Context of the page underneath any sheet/dialog. Used to present the
@@ -356,52 +360,23 @@ class CartPanel extends StatelessWidget {
   /// stack on top of the billing flow.
   final bool replaceWithCheckout;
 
+  /// Uses the full available screen area without an outer bordered card,
+  /// matching the Sell, Products, and Categories pages.
+  final bool fullBleed;
+
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<AppProvider>();
     final scheme = Theme.of(context).colorScheme;
-    return SurfacePanel(
-      padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final compact = constraints.maxWidth < 390;
-          final tightHeight = constraints.maxHeight < 560;
-          final sectionGap = tightHeight ? 6.0 : 10.0;
-          return Column(children: [
-            Expanded(
-              child: provider.cartItems.isEmpty
-                  ? _CartEmptyState(compact: tightHeight)
-                  : ListView.separated(
-                      padding: EdgeInsets.zero,
-                      itemCount: provider.cartItems.length,
-                      separatorBuilder: (_, __) => Padding(
-                        padding: const EdgeInsets.only(top: 4, bottom: 1),
-                        child: Divider(
-                          height: 1,
-                          color: scheme.outlineVariant,
-                        ),
-                      ),
-                      itemBuilder: (_, index) {
-                        final item = provider.cartItems.values.elementAt(index);
-                        final product =
-                            Map<String, dynamic>.from(item['product'] as Map);
-                        final qty = quantityValue(item['quantity']);
-                        return _CartLine(
-                          product: product,
-                          quantity: qty,
-                          compact: compact,
-                          onDecrease: () =>
-                              provider.removeFromCart(product['id'] as int),
-                          onIncrease: () => provider.addToCart(product),
-                          onRemove: () => provider.setCartQuantity(
-                              product['id'] as int, 0),
-                          onEdit: () =>
-                              editCartQuantity(context, provider, product, qty),
-                        );
-                      },
-                    ),
-            ),
-            SizedBox(height: sectionGap),
+    final content = LayoutBuilder(
+      builder: (context, constraints) {
+        final compact = constraints.maxWidth < 390;
+        final tightHeight = constraints.maxHeight < 560;
+        final sectionGap = tightHeight ? 6.0 : 10.0;
+        final horizontalPadding = fullBleed ? 16.0 : 0.0;
+        final footer = Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               decoration: BoxDecoration(
@@ -417,7 +392,7 @@ class CartPanel extends StatelessWidget {
                         Text('Amount due',
                             style: Theme.of(context).textTheme.bodySmall),
                         Text(
-                      '₹${formatMoney(provider.cartTotal)}',
+                          '₹${formatMoney(provider.cartTotal)}',
                           style: Theme.of(context)
                               .textTheme
                               .titleLarge
@@ -451,9 +426,75 @@ class CartPanel extends StatelessWidget {
                 ),
               ),
             ),
-          ]);
-        },
-      ),
+          ],
+        );
+
+        return Column(children: [
+          Expanded(
+            child: provider.cartItems.isEmpty
+                ? _CartEmptyState(compact: tightHeight)
+                : ListView.separated(
+                    padding: EdgeInsets.fromLTRB(
+                      horizontalPadding,
+                      fullBleed ? 8 : 0,
+                      horizontalPadding,
+                      fullBleed ? 12 : 0,
+                    ),
+                    itemCount: provider.cartItems.length,
+                    separatorBuilder: (_, __) => Padding(
+                      padding: const EdgeInsets.only(top: 4, bottom: 1),
+                      child: Divider(
+                        height: 1,
+                        color: scheme.outlineVariant,
+                      ),
+                    ),
+                    itemBuilder: (_, index) {
+                      final item = provider.cartItems.values.elementAt(index);
+                      final product =
+                          Map<String, dynamic>.from(item['product'] as Map);
+                      final qty = quantityValue(item['quantity']);
+                      return _CartLine(
+                        product: product,
+                        quantity: qty,
+                        compact: compact,
+                        onDecrease: () =>
+                            provider.removeFromCart(product['id'] as int),
+                        onIncrease: () => provider.addToCart(product),
+                        onRemove: () => provider.setCartQuantity(
+                            product['id'] as int, 0),
+                        onEdit: () =>
+                            editCartQuantity(context, provider, product, qty),
+                      );
+                    },
+                  ),
+          ),
+          if (fullBleed) ...[
+            Divider(height: 1, thickness: 1, color: scheme.outlineVariant),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+              child: footer,
+            ),
+          ] else ...[
+            SizedBox(height: sectionGap),
+            footer,
+          ],
+        ]);
+      },
+    );
+
+    if (fullBleed) {
+      return ColoredBox(
+        color: scheme.surface,
+        child: SafeArea(
+          top: false,
+          child: content,
+        ),
+      );
+    }
+
+    return SurfacePanel(
+      padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+      child: content,
     );
   }
 

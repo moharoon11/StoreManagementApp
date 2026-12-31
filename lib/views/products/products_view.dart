@@ -132,8 +132,13 @@ class _ProductsViewState extends State<ProductsView> {
     final stockController = TextEditingController(text: '10');
     final newCatController = TextEditingController();
 
-    int? selectedCategory =
-        _categories.isNotEmpty ? _categories.first['id'] as int? : null;
+    final hasSelectedCategory = _selectedCategoryId != null &&
+        _categories.any(
+          (cat) => cat is Map && cat['id'] == _selectedCategoryId,
+        );
+    int? selectedCategory = hasSelectedCategory
+        ? _selectedCategoryId
+        : (_categories.isNotEmpty ? _categories.first['id'] as int? : null);
     bool createNewCategory = false;
     String selectedUnit = 'Piece';
     String productImageUrl = '';

@@ -8,6 +8,7 @@ import '../../providers/app_provider.dart';
 import '../../services/api_service.dart';
 import '../../services/catalogue_service.dart';
 import '../../utils/quantity_utils.dart';
+import '../../utils/subscription_access.dart';
 import '../../widgets/cart_checkout.dart';
 import '../../widgets/reference_catalogue_layout.dart';
 
@@ -220,7 +221,8 @@ class _PosCheckoutViewState extends State<PosCheckoutView> {
       scrollController: _productsController,
       onRefresh: () => _loadCatalogue(forceRefresh: true),
       emptyIcon: Icons.point_of_sale_outlined,
-      emptyMessage: 'No products found',
+      emptyMessage:
+          _filter.favouritesOnly ? 'No favourite products' : 'No products found',
       headerActions: [
         IconButton(
           onPressed: _isLoading ? null : () => _loadCatalogue(forceRefresh: true),
@@ -248,6 +250,11 @@ class _PosCheckoutViewState extends State<PosCheckoutView> {
         return CatalogueProductCard(
           product: product,
           cartQuantity: selectedQuantity,
+          isFavourite: provider.isFavourite(productId),
+          onToggleFavourite: () {
+            if (!requireActiveSubscription(context)) return;
+            provider.toggleFavourite(productId);
+          },
           onTap: stock > 0 ? () => provider.addToCart(product) : null,
           onAdd: () => provider.addToCart(product),
           onRemove: () => provider.removeFromCart(productId),
