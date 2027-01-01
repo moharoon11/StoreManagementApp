@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:printing/printing.dart';
 import 'package:provider/provider.dart';
 
@@ -826,21 +827,26 @@ class _CustomerDetailsDialogState extends State<_CustomerDetailsDialog> {
                 const SizedBox(height: 8),
                 TextFormField(
                   controller: _mobileController,
-                  maxLength: 20,
+                  maxLength: 10,
                   keyboardType: TextInputType.phone,
+                  inputFormatters: [
+                    FilteringTextInputFormatter.digitsOnly,
+                    LengthLimitingTextInputFormatter(10),
+                  ],
                   textInputAction: TextInputAction.done,
                   decoration: const InputDecoration(
                     labelText: 'Customer Mobile Number',
                     hintText: 'e.g. 9360984711',
                     prefixIcon: Icon(Icons.phone_outlined),
+                    counterText: '',
                   ),
                   validator: (value) {
                     final mobile = (value ?? '').trim();
                     if (mobile.isEmpty) {
                       return 'Customer mobile number is required.';
                     }
-                    if (!RegExp(r'^[0-9+\-\s()]{7,20}$').hasMatch(mobile)) {
-                      return 'Enter a valid mobile number.';
+                    if (!RegExp(r'^[0-9]{10}$').hasMatch(mobile)) {
+                      return 'Enter a valid 10-digit mobile number.';
                     }
                     return null;
                   },

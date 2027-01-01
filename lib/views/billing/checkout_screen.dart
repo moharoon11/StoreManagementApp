@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:printing/printing.dart';
 import 'package:provider/provider.dart';
@@ -180,7 +181,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
   void _applyCustomer(Map<String, dynamic> customer) {
     final name = (customer['customerName'] ?? '').toString().trim();
-    final mobile = (customer['customerMobileNumber'] ?? '').toString().trim();
+    final rawMobile = (customer['customerMobileNumber'] ?? '').toString().trim();
+    final digits = rawMobile.replaceAll(RegExp(r'\D'), '');
+    final mobile = digits.length > 10 ? digits.substring(digits.length - 10) : digits;
     _suppressSuggestions = true;
     _customerSearchDebounce?.cancel();
     setState(() {
@@ -1162,11 +1165,18 @@ class _CheckoutDetailsPanel extends StatelessWidget {
               TextFormField(
                 controller: mobileController,
                 focusNode: mobileFocus,
+                maxLength: 10,
                 keyboardType: TextInputType.phone,
+                inputFormatters: [
+                  FilteringTextInputFormatter.digitsOnly,
+                  LengthLimitingTextInputFormatter(10),
+                ],
                 onChanged: onCustomerQueryChanged,
                 decoration: InputDecoration(
                   labelText: 'Customer mobile number',
+                  hintText: '10-digit mobile number',
                   prefixIcon: const Icon(Icons.phone_outlined),
+                  counterText: '',
                   suffixIcon: isSearchingCustomers
                       ? const Padding(
                           padding: EdgeInsets.all(14),
@@ -1194,8 +1204,8 @@ class _CheckoutDetailsPanel extends StatelessWidget {
                   if (mobile.isEmpty) {
                     return 'Customer mobile number is required.';
                   }
-                  if (!RegExp(r'^[0-9+\-\s()]{7,20}$').hasMatch(mobile)) {
-                    return 'Enter a valid mobile number.';
+                  if (!RegExp(r'^[0-9]{10}$').hasMatch(mobile)) {
+                    return 'Enter a valid 10-digit mobile number.';
                   }
                   return null;
                 },

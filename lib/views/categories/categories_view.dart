@@ -11,8 +11,8 @@ import '../../services/api_service.dart';
 import '../../services/catalogue_service.dart';
 import '../../utils/quantity_utils.dart';
 import '../../utils/subscription_access.dart';
-import '../../widgets/adaptive_image_preview.dart';
 import '../../widgets/cart_checkout.dart';
+import '../../widgets/image_editor_dialog.dart';
 import '../../widgets/reference_catalogue_layout.dart';
 import '../../widgets/workspace_ui.dart';
 
@@ -419,6 +419,8 @@ class _CategoryEditorViewState extends State<_CategoryEditorView> {
   bool _isSaving = false;
 
   bool get _isEditing => widget.category != null;
+  bool get _hasImage =>
+      _pickedImage != null || _imageUrl.trim().isNotEmpty;
 
   @override
   void initState() {
@@ -444,6 +446,40 @@ class _CategoryEditorViewState extends State<_CategoryEditorView> {
     if (image == null || !mounted) return;
     setState(() {
       _pickedImage = image;
+    });
+  }
+
+  Future<void> _editImage() async {
+    if (!_hasImage) return;
+    final edited = await showImageEditorDialog(
+      context,
+      pickedImage: _pickedImage,
+      imageUrl: _imageUrl,
+      title: 'Edit category image',
+    );
+    if (edited == null || !mounted) return;
+    setState(() {
+      _pickedImage = edited;
+    });
+  }
+
+  void _previewImage() {
+    if (!_hasImage) return;
+    showImagePreviewDialog(
+      context,
+      pickedImage: _pickedImage,
+      imageUrl: _imageUrl,
+      title: 'Category image',
+      onEdit: _editImage,
+      onReplace: _pickImage,
+      onDelete: _removeImage,
+    );
+  }
+
+  void _removeImage() {
+    setState(() {
+      _pickedImage = null;
+      _imageUrl = '';
     });
   }
 
@@ -535,48 +571,20 @@ class _CategoryEditorViewState extends State<_CategoryEditorView> {
                       ),
                       const SizedBox(height: 20),
                       Center(
-                        child: Semantics(
-                          button: true,
-                          label: 'Choose category image',
-                          child: InkWell(
-                            onTap: busy ? null : _pickImage,
-                            borderRadius: BorderRadius.circular(20),
-                            child: Ink(
-                              width: 136,
-                              height: 104,
-                              decoration: BoxDecoration(
-                                color: scheme.primary.withValues(alpha: .08),
-                                borderRadius: BorderRadius.circular(20),
-                                border:
-                                    Border.all(color: scheme.outlineVariant),
-                              ),
-                              child: Stack(
-                                fit: StackFit.expand,
-                                children: [
-                                  AdaptiveImagePreview(
-                                    pickedImage: _pickedImage,
-                                    imageUrl: _imageUrl,
-                                    fit: BoxFit.cover,
-                                    placeholder: Icon(
-                                      Icons.add_photo_alternate_outlined,
-                                      color: scheme.primary,
-                                    ),
-                                  ),
-                                  if (_isUploading)
-                                    const Center(
-                                      child: CircularProgressIndicator(),
-                                    ),
-                                ],
-                              ),
-                            ),
-                          ),
+                        child: ManagedImageBox(
+                          pickedImage: _pickedImage,
+                          imageUrl: _imageUrl,
+                          busy: busy,
+                          width: 240,
+                          height: 156,
+                          borderRadius: 20,
+                          emptyLabel: 'Upload category image',
+                          showLabels: false,
+                          onPick: _pickImage,
+                          onPreview: _previewImage,
+                          onEdit: _editImage,
+                          onDelete: _removeImage,
                         ),
-                      ),
-                      const SizedBox(height: 8),
-                      TextButton.icon(
-                        onPressed: busy ? null : _pickImage,
-                        icon: const Icon(Icons.image_outlined, size: 18),
-                        label: const Text('Choose image'),
                       ),
                       const SizedBox(height: 14),
                       TextField(

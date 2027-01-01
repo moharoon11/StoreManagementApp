@@ -6,8 +6,8 @@ import '../../config/api_config.dart';
 import '../../providers/app_provider.dart';
 import '../../services/adaptive_image_service.dart';
 import '../../services/api_service.dart';
-import '../../services/platform_capabilities.dart';
 import '../../widgets/adaptive_image_preview.dart';
+import '../../widgets/image_editor_dialog.dart';
 import '../../widgets/workspace_ui.dart';
 
 class StoreProfileView extends StatefulWidget {
@@ -87,6 +87,9 @@ class _StoreProfileViewState extends State<StoreProfileView> {
     if (mounted) setState(() => _isLoading = false);
   }
 
+  bool get _hasLogo =>
+      _pickedLogoFile != null || _logoUrl.trim().isNotEmpty;
+
   Future<void> _pickLogo() async {
     final image = await AdaptiveImageService.pickForUser(
       context,
@@ -97,6 +100,41 @@ class _StoreProfileViewState extends State<StoreProfileView> {
 
     setState(() {
       _pickedLogoFile = image;
+    });
+  }
+
+  Future<void> _editLogo() async {
+    if (!_hasLogo) return;
+    final edited = await showImageEditorDialog(
+      context,
+      pickedImage: _pickedLogoFile,
+      imageUrl: _logoUrl,
+      title: 'Edit store logo',
+      initialAspectRatio: 1.0,
+    );
+    if (edited == null || !mounted) return;
+    setState(() {
+      _pickedLogoFile = edited;
+    });
+  }
+
+  void _previewLogo() {
+    if (!_hasLogo) return;
+    showImagePreviewDialog(
+      context,
+      pickedImage: _pickedLogoFile,
+      imageUrl: _logoUrl,
+      title: 'Store logo',
+      onEdit: _editLogo,
+      onReplace: _pickLogo,
+      onDelete: _removeLogo,
+    );
+  }
+
+  void _removeLogo() {
+    setState(() {
+      _pickedLogoFile = null;
+      _logoUrl = '';
     });
   }
 
@@ -325,37 +363,19 @@ class _StoreProfileViewState extends State<StoreProfileView> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Center(
-                child: GestureDetector(
-                  onTap: _pickLogo,
-                  child: Stack(
-                    children: [
-                      _LogoBadge(
-                        logoUrl: _logoUrl,
-                        pickedLogoFile: _pickedLogoFile,
-                        large: true,
-                        loading: _isUploadingLogo,
-                      ),
-                      Positioned(
-                        right: 0,
-                        bottom: 0,
-                        child: Container(
-                          width: 38,
-                          height: 38,
-                          decoration: BoxDecoration(
-                            color: Theme.of(context).colorScheme.primary,
-                            shape: BoxShape.circle,
-                          ),
-                          child: Icon(
-                            PlatformCapabilities.supportsCameraCapture
-                                ? Icons.camera_alt_rounded
-                                : Icons.upload_file_rounded,
-                            color: Colors.white,
-                            size: 18,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+                child: ManagedImageBox(
+                  pickedImage: _pickedLogoFile,
+                  imageUrl: _logoUrl,
+                  busy: _isSaving || _isUploadingLogo,
+                  width: 124,
+                  height: 124,
+                  isCircle: true,
+                  emptyLabel: 'Add logo',
+                  emptyIcon: Icons.storefront_rounded,
+                  onPick: _pickLogo,
+                  onPreview: _previewLogo,
+                  onEdit: _editLogo,
+                  onDelete: _removeLogo,
                 ),
               ),
               const SizedBox(height: 18),

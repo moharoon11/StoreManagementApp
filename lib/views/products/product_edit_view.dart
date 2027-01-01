@@ -5,7 +5,7 @@ import '../../config/api_config.dart';
 import '../../services/adaptive_image_service.dart';
 import '../../services/api_service.dart';
 import '../../utils/quantity_utils.dart';
-import '../../widgets/adaptive_image_preview.dart';
+import '../../widgets/image_editor_dialog.dart';
 import '../../widgets/workspace_ui.dart';
 
 class ProductEditView extends StatefulWidget {
@@ -63,6 +63,9 @@ class _ProductEditViewState extends State<ProductEditView> {
     super.dispose();
   }
 
+  bool get _hasImage =>
+      _pickedImageFile != null || _productImageUrl.trim().isNotEmpty;
+
   Future<void> _pickImage() async {
     final image = await AdaptiveImageService.pickForUser(
       context,
@@ -73,6 +76,40 @@ class _ProductEditViewState extends State<ProductEditView> {
 
     setState(() {
       _pickedImageFile = image;
+    });
+  }
+
+  Future<void> _editImage() async {
+    if (!_hasImage) return;
+    final edited = await showImageEditorDialog(
+      context,
+      pickedImage: _pickedImageFile,
+      imageUrl: _productImageUrl,
+      title: 'Edit product image',
+    );
+    if (edited == null || !mounted) return;
+    setState(() {
+      _pickedImageFile = edited;
+    });
+  }
+
+  void _previewImage() {
+    if (!_hasImage) return;
+    showImagePreviewDialog(
+      context,
+      pickedImage: _pickedImageFile,
+      imageUrl: _productImageUrl,
+      title: 'Product image',
+      onEdit: _editImage,
+      onReplace: _pickImage,
+      onDelete: _removeImage,
+    );
+  }
+
+  void _removeImage() {
+    setState(() {
+      _pickedImageFile = null;
+      _productImageUrl = '';
     });
   }
 
@@ -237,8 +274,11 @@ class _ProductEditViewState extends State<ProductEditView> {
                           final imagePanel = _ImageEditorPanel(
                             imageUrl: _productImageUrl,
                             pickedImageFile: _pickedImageFile,
-                            isUploading: _isUploading,
-                            onTap: _pickImage,
+                            isUploading: _isUploading || _isLoading,
+                            onPick: _pickImage,
+                            onPreview: _previewImage,
+                            onEdit: _editImage,
+                            onDelete: _removeImage,
                           );
                           final detailsPanel = SectionPanel(
                             title: 'Item details',
@@ -445,52 +485,40 @@ class _ImageEditorPanel extends StatelessWidget {
     required this.imageUrl,
     required this.pickedImageFile,
     required this.isUploading,
-    required this.onTap,
+    required this.onPick,
+    required this.onPreview,
+    required this.onEdit,
+    required this.onDelete,
   });
 
   final String imageUrl;
   final XFile? pickedImageFile;
   final bool isUploading;
-  final VoidCallback onTap;
+  final VoidCallback onPick;
+  final VoidCallback onPreview;
+  final VoidCallback onEdit;
+  final VoidCallback onDelete;
+
+  bool get _hasImage => pickedImageFile != null || imageUrl.trim().isNotEmpty;
 
   @override
   Widget build(BuildContext context) {
     return SectionPanel(
       title: 'Product image',
-      subtitle: 'Tap the frame to replace the current artwork.',
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(20),
-          child: Ink(
-            height: 292,
-            decoration: BoxDecoration(
-              color: Theme.of(context)
-                  .colorScheme
-                  .surfaceContainerHighest
-                  .withValues(alpha: .22),
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(20),
-                  child: AdaptiveImagePreview(
-                    pickedImage: pickedImageFile,
-                    imageUrl: imageUrl,
-                    fit: BoxFit.cover,
-                    width: double.infinity,
-                    placeholder: const _ProductImagePlaceholder(),
-                  ),
-                ),
-                if (isUploading)
-                  const Center(child: CircularProgressIndicator()),
-              ],
-            ),
-          ),
-        ),
+      subtitle: _hasImage
+          ? 'Tap the image to preview, or use the controls inside.'
+          : 'Upload product artwork.',
+      child: ManagedImageBox(
+        pickedImage: pickedImageFile,
+        imageUrl: imageUrl,
+        busy: isUploading,
+        height: 268,
+        borderRadius: 20,
+        emptyLabel: 'Upload product image',
+        onPick: onPick,
+        onPreview: onPreview,
+        onEdit: onEdit,
+        onDelete: onDelete,
       ),
     );
   }
@@ -526,34 +554,6 @@ class _ResponsiveFieldPair extends StatelessWidget {
           ],
         );
       },
-    );
-  }
-}
-
-class _ProductImagePlaceholder extends StatelessWidget {
-  const _ProductImagePlaceholder();
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            Icons.add_photo_alternate_outlined,
-            color: scheme.primary,
-            size: 34,
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'Upload product image',
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: scheme.onSurface.withValues(alpha: .62),
-                ),
-          ),
-        ],
-      ),
     );
   }
 }

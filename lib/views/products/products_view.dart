@@ -9,7 +9,7 @@ import '../../services/api_service.dart';
 import '../../services/catalogue_service.dart';
 import '../../utils/quantity_utils.dart';
 import '../../utils/subscription_access.dart';
-import '../../widgets/adaptive_image_preview.dart';
+import '../../widgets/image_editor_dialog.dart';
 import '../../widgets/reference_catalogue_layout.dart';
 import '../../widgets/workspace_ui.dart';
 import 'product_edit_view.dart';
@@ -149,6 +149,9 @@ class _ProductsViewState extends State<ProductsView> {
     final addProductRoute = MaterialPageRoute<void>(
       builder: (ctx) => StatefulBuilder(
         builder: (context, setModalState) {
+          bool hasProductImage() =>
+              pickedImageFile != null || productImageUrl.trim().isNotEmpty;
+
           Future<void> pickProductImage() async {
             final image = await AdaptiveImageService.pickForUser(
               context,
@@ -160,6 +163,40 @@ class _ProductsViewState extends State<ProductsView> {
             setModalState(() {
               pickedImageFile = image;
             });
+          }
+
+          Future<void> editProductImage() async {
+            if (!hasProductImage()) return;
+            final edited = await showImageEditorDialog(
+              context,
+              pickedImage: pickedImageFile,
+              imageUrl: productImageUrl,
+              title: 'Edit product image',
+            );
+            if (edited == null) return;
+            setModalState(() {
+              pickedImageFile = edited;
+            });
+          }
+
+          void removeProductImage() {
+            setModalState(() {
+              pickedImageFile = null;
+              productImageUrl = '';
+            });
+          }
+
+          void previewProductImage() {
+            if (!hasProductImage()) return;
+            showImagePreviewDialog(
+              context,
+              pickedImage: pickedImageFile,
+              imageUrl: productImageUrl,
+              title: 'Product image',
+              onEdit: editProductImage,
+              onReplace: pickProductImage,
+              onDelete: removeProductImage,
+            );
           }
 
           Widget buildPair(Widget first, Widget second) {
@@ -188,33 +225,17 @@ class _ProductsViewState extends State<ProductsView> {
           final scheme = Theme.of(context).colorScheme;
           final wide = MediaQuery.sizeOf(context).width >= 860;
 
-          Widget imagePicker() => GestureDetector(
-                onTap: pickProductImage,
-                child: Container(
-                  width: double.infinity,
-                  height: 206,
-                  clipBehavior: Clip.antiAlias,
-                  decoration: BoxDecoration(
-                    color: scheme.surfaceContainerHighest.withValues(
-                      alpha: .26,
-                    ),
-                    borderRadius: BorderRadius.circular(24),
-                    border: Border.all(color: scheme.outlineVariant),
-                  ),
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      AdaptiveImagePreview(
-                        pickedImage: pickedImageFile,
-                        imageUrl: productImageUrl,
-                        fit: BoxFit.cover,
-                        placeholder: const _ImagePlaceholder(),
-                      ),
-                      if (isUploading)
-                        const Center(child: CircularProgressIndicator()),
-                    ],
-                  ),
-                ),
+          Widget imagePicker() => ManagedImageBox(
+                pickedImage: pickedImageFile,
+                imageUrl: productImageUrl,
+                busy: isUploading || isSaving,
+                height: 224,
+                borderRadius: 20,
+                emptyLabel: 'Upload product image',
+                onPick: pickProductImage,
+                onPreview: previewProductImage,
+                onEdit: editProductImage,
+                onDelete: removeProductImage,
               );
 
           Widget formFields() => Column(
@@ -622,28 +643,5 @@ class _ProductsViewState extends State<ProductsView> {
     if (result == true) {
       _fetchProducts();
     }
-  }
-}
-
-class _ImagePlaceholder extends StatelessWidget {
-  const _ImagePlaceholder();
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Icon(Icons.add_photo_alternate_outlined,
-            color: scheme.primary, size: 34),
-        const SizedBox(height: 8),
-        Text(
-          'Upload product image',
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: scheme.onSurface.withValues(alpha: .62),
-              ),
-        ),
-      ],
-    );
   }
 }
