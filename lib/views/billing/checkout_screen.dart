@@ -20,6 +20,7 @@ import '../../utils/amount_range_input_formatter.dart';
 import '../../widgets/ui_breakpoints.dart';
 import '../../widgets/workspace_ui.dart';
 import '../../widgets/cart_checkout.dart' show editCartQuantity;
+import 'search_customer_screen.dart';
 
 class CheckoutScreen extends StatefulWidget {
   const CheckoutScreen({
@@ -211,20 +212,16 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   }
 
   Future<void> _openCustomerPicker() async {
-    if (_savedCustomers.isEmpty) {
-      await _loadSavedCustomers(forceRefresh: true);
-    }
-    if (!mounted) return;
-    final selected = await showModalBottomSheet<Map<String, dynamic>>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (_) => _CustomerPickerSheet(
-        initialCustomers: _savedCustomers,
+    final selected = await Navigator.of(context).push<Map<String, dynamic>>(
+      MaterialPageRoute(
+        builder: (_) => SearchCustomerScreen(
+          initialCustomers: _savedCustomers,
+        ),
       ),
     );
     if (selected != null && mounted) {
       _applyCustomer(selected);
+      _loadSavedCustomers(forceRefresh: true);
     }
   }
 
@@ -1130,10 +1127,14 @@ class _CheckoutDetailsPanel extends StatelessWidget {
                     color: scheme.error,
                   ),
                 ),
-              TextButton.icon(
+              IconButton(
+                tooltip: 'Search, add, or import customer',
                 onPressed: onOpenCustomerPicker,
-                icon: const Icon(Icons.contacts_outlined, size: 18),
-                label: const Text('Saved'),
+                icon: Icon(
+                  Icons.contacts_outlined,
+                  size: 21,
+                  color: scheme.primary,
+                ),
               ),
             ],
           ),
@@ -1737,169 +1738,6 @@ class _CustomerSuggestionRow extends StatelessWidget {
                 ),
               ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _CustomerPickerSheet extends StatefulWidget {
-  const _CustomerPickerSheet({required this.initialCustomers});
-
-  final List<Map<String, dynamic>> initialCustomers;
-
-  @override
-  State<_CustomerPickerSheet> createState() => _CustomerPickerSheetState();
-}
-
-class _CustomerPickerSheetState extends State<_CustomerPickerSheet> {
-  final _searchController = TextEditingController();
-  late List<Map<String, dynamic>> _customers;
-  bool _isLoading = false;
-  Timer? _debounce;
-
-  @override
-  void initState() {
-    super.initState();
-    _customers = List<Map<String, dynamic>>.from(widget.initialCustomers);
-  }
-
-  @override
-  void dispose() {
-    _debounce?.cancel();
-    _searchController.dispose();
-    super.dispose();
-  }
-
-  void _onSearchChanged(String value) {
-    _debounce?.cancel();
-    final trimmed = value.trim();
-    if (trimmed.isEmpty) {
-      setState(() {
-        _customers = List<Map<String, dynamic>>.from(widget.initialCustomers);
-        _isLoading = false;
-      });
-      return;
-    }
-
-    _debounce = Timer(const Duration(milliseconds: 280), () async {
-      if (!mounted) return;
-      setState(() => _isLoading = true);
-      try {
-        final res = await ApiService.get(
-          ApiConfig.customers,
-          queryParameters: {'search': trimmed, 'limit': '30'},
-        );
-        if (!mounted) return;
-        if (res is Map && res['success'] == true && res['data'] is List) {
-          setState(() {
-            _customers = (res['data'] as List)
-                .whereType<Map>()
-                .map((e) => Map<String, dynamic>.from(e))
-                .toList();
-          });
-        }
-      } catch (_) {
-        // Fallback to local filtering when offline.
-        final q = trimmed.toLowerCase();
-        final digits = q.replaceAll(RegExp(r'\D'), '');
-        if (mounted) {
-          setState(() {
-            _customers = widget.initialCustomers.where((c) {
-              final name =
-                  (c['customerName'] ?? '').toString().toLowerCase();
-              final phone =
-                  (c['customerMobileNumber'] ?? '').toString().toLowerCase();
-              final phoneDigits = phone.replaceAll(RegExp(r'\D'), '');
-              return name.contains(q) ||
-                  phone.contains(q) ||
-                  (digits.isNotEmpty && phoneDigits.contains(digits));
-            }).toList();
-          });
-        }
-      } finally {
-        if (mounted) setState(() => _isLoading = false);
-      }
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final viewInsets = MediaQuery.viewInsetsOf(context).bottom;
-    return SafeArea(
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(16, 0, 16, viewInsets + 16),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxHeight: MediaQuery.sizeOf(context).height * 0.72,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                'Saved customers',
-                style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'Tap a customer to auto-fill name and mobile number.',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _searchController,
-                onChanged: _onSearchChanged,
-                textInputAction: TextInputAction.search,
-                decoration: InputDecoration(
-                  hintText: 'Search by name or mobile number',
-                  prefixIcon: const Icon(Icons.search_rounded),
-                  suffixIcon: _searchController.text.isEmpty
-                      ? null
-                      : IconButton(
-                          icon: const Icon(Icons.close_rounded, size: 18),
-                          onPressed: () {
-                            _searchController.clear();
-                            _onSearchChanged('');
-                          },
-                        ),
-                ),
-              ),
-              const SizedBox(height: 10),
-              Expanded(
-                child: _isLoading
-                    ? const Center(child: CircularProgressIndicator())
-                    : _customers.isEmpty
-                        ? Center(
-                            child: Text(
-                              'No matching customers found.',
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .bodyMedium
-                                  ?.copyWith(color: scheme.onSurfaceVariant),
-                            ),
-                          )
-                        : ListView.separated(
-                            itemCount: _customers.length,
-                            separatorBuilder: (_, __) => Divider(
-                              height: 1,
-                              color: scheme.outlineVariant.withValues(alpha: 0.7),
-                            ),
-                            itemBuilder: (_, index) {
-                              final customer = _customers[index];
-                              return _CustomerSuggestionRow(
-                                customer: customer,
-                                onTap: () => Navigator.pop(context, customer),
-                              );
-                            },
-                          ),
-              ),
-            ],
-          ),
         ),
       ),
     );

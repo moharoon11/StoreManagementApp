@@ -326,6 +326,12 @@ class _MovementRow extends StatelessWidget {
 
   final Map<String, dynamic> movement;
 
+  String _formatReason(String raw) {
+    final cleaned = raw.replaceAll('_', ' ').replaceAll('-', ' ').trim();
+    if (cleaned.isEmpty) return '';
+    return cleaned[0].toUpperCase() + cleaned.substring(1).toLowerCase();
+  }
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -334,9 +340,12 @@ class _MovementRow extends StatelessWidget {
     final accent = isAddition ? const Color(0xFF16A34A) : scheme.error;
     final unit = (movement['unit'] ?? 'pc').toString();
     final productName = (movement['productName'] ?? 'Unnamed product').toString();
-    final reason = (movement['reason'] ?? '').toString().trim();
+    final reason = _formatReason((movement['reason'] ?? '').toString());
     final prevQty = formatQuantity(movement['previousQuantity']);
     final newQty = formatQuantity(movement['newQuantity']);
+    final subtitleText = reason.isEmpty
+        ? '$prevQty → $newQty $unit'
+        : '$reason  ·  $prevQty → $newQty $unit';
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -370,40 +379,14 @@ class _MovementRow extends StatelessWidget {
                       ),
                 ),
                 const SizedBox(height: 3),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 4,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    Text(
-                      '$prevQty → $newQty $unit',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: scheme.onSurfaceVariant,
-                            fontWeight: FontWeight.w500,
-                          ),
-                    ),
-                    if (reason.isNotEmpty)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 7,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: scheme.primaryContainer.withValues(alpha: 0.7),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Text(
-                          reason,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w600,
-                            color: scheme.primary,
-                          ),
-                        ),
+                Text(
+                  subtitleText,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                        fontWeight: FontWeight.w500,
                       ),
-                  ],
                 ),
               ],
             ),

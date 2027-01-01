@@ -243,6 +243,8 @@ class ApiService {
       await StorageService.invalidateApiCache(ApiConfig.dashboard);
     } else if (endpoint.startsWith(ApiConfig.storeProfile)) {
       await StorageService.invalidateApiCache(ApiConfig.storeProfile);
+    } else if (endpoint.startsWith(ApiConfig.customers)) {
+      await StorageService.invalidateApiCache(ApiConfig.customers);
     } else if (endpoint.startsWith(ApiConfig.invoices) ||
         endpoint.contains('checkout')) {
       await StorageService.invalidateApiCache(ApiConfig.invoices);
