@@ -261,13 +261,6 @@ class _ProductEditViewState extends State<ProductEditView> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      PageIntro(
-                        eyebrow: 'Products',
-                        title: 'Refine this catalogue item',
-                        description:
-                            'Update category, pricing, stock, unit, and imagery while keeping the product workflow unchanged.',
-                      ),
-                      const SizedBox(height: 16),
                       LayoutBuilder(
                         builder: (context, constraints) {
                           final wide = constraints.maxWidth >= 820;
@@ -280,10 +273,7 @@ class _ProductEditViewState extends State<ProductEditView> {
                             onEdit: _editImage,
                             onDelete: _removeImage,
                           );
-                          final detailsPanel = SectionPanel(
-                            title: 'Item details',
-                            subtitle:
-                                'Keep the values tight and current so the catalogue stays clean.',
+                          final detailsPanel = SurfacePanel(
                             child: Column(
                               children: [
                                 TextField(
@@ -499,27 +489,19 @@ class _ImageEditorPanel extends StatelessWidget {
   final VoidCallback onEdit;
   final VoidCallback onDelete;
 
-  bool get _hasImage => pickedImageFile != null || imageUrl.trim().isNotEmpty;
-
   @override
   Widget build(BuildContext context) {
-    return SectionPanel(
-      title: 'Product image',
-      subtitle: _hasImage
-          ? 'Tap the image to preview, or use the controls inside.'
-          : 'Upload product artwork.',
-      child: ManagedImageBox(
-        pickedImage: pickedImageFile,
-        imageUrl: imageUrl,
-        busy: isUploading,
-        height: 268,
-        borderRadius: 20,
-        emptyLabel: 'Upload product image',
-        onPick: onPick,
-        onPreview: onPreview,
-        onEdit: onEdit,
-        onDelete: onDelete,
-      ),
+    return ManagedImageBox(
+      pickedImage: pickedImageFile,
+      imageUrl: imageUrl,
+      busy: isUploading,
+      height: 248,
+      borderRadius: 20,
+      emptyLabel: 'Upload product image',
+      onPick: onPick,
+      onPreview: onPreview,
+      onEdit: onEdit,
+      onDelete: onDelete,
     );
   }
 }
